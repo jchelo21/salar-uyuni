@@ -701,7 +701,7 @@ const starPoints = new THREE.Points(starGeo, starPointsMat);
 scene.add(starPoints);
 
 // ======================== TRACK CANVAS (DRY MODE FOOTPRINTS & TIRE TRACKS) ========================
-const TRACK_RES = 1024;
+const TRACK_RES = 2048;
 const TRACK_EXTENT = 135;
 const trackCanvas = document.createElement("canvas");
 trackCanvas.width = TRACK_RES;
@@ -726,23 +726,57 @@ function worldToTrackPx(wx, wz) {
   return [u * TRACK_RES, v * TRACK_RES];
 }
 
-function stampTireTrack(wx, wz, yaw) {
-  const halfTrack = 0.88;
-  const cos = Math.cos(yaw), sin = Math.sin(yaw);
-  const rx = cos * halfTrack;
-  const rz = -sin * halfTrack;
-  for (const side of [-1, 1]) {
-    const [px, py] = worldToTrackPx(wx + rx * side, wz + rz * side);
-    if (px < 4 || px > TRACK_RES - 4 || py < 4 || py > TRACK_RES - 4) continue;
+const treadRemainder = [0, 0, 0, 0];
+function wheelContact(w) {
+  // Bottom center of the tire, transformed by the actual vehicle and wheel hierarchy.
+  return w.pivot.localToWorld(new THREE.Vector3(0, -w.pivot.position.y, 0));
+}
+
+function contactAtPose(w, pose) {
+  const x = w.pivot.position.x, z = w.pivot.position.z;
+  const c = Math.cos(pose.yaw), sn = Math.sin(pose.yaw);
+  return new THREE.Vector3(
+    pose.x + c * x + sn * z,
+    0,
+    pose.z - sn * x + c * z
+  );
+}
+
+function stampWheelSegment(from, to, index) {
+  const [ax, ay] = worldToTrackPx(from.x, from.z);
+  const [bx, by] = worldToTrackPx(to.x, to.z);
+  const distance = Math.hypot(to.x - from.x, to.z - from.z);
+  if (distance < 0.00001) return;
+  const scale = TRACK_RES / (TRACK_EXTENT * 2);
+  trackCtx.save();
+  // Keep overlapping front and rear wheel marks at a consistent intensity.
+  trackCtx.globalCompositeOperation = "lighten";
+  trackCtx.lineCap = "round";
+  trackCtx.lineJoin = "round";
+  trackCtx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+  trackCtx.lineWidth = 0.46 * scale;
+  trackCtx.beginPath();
+  trackCtx.moveTo(ax, ay);
+  trackCtx.lineTo(bx, by);
+  trackCtx.stroke();
+
+  const spacing = 0.42;
+  let d = spacing - treadRemainder[index];
+  const dx = to.x - from.x, dz = to.z - from.z;
+  const yaw = Math.atan2(-dx, -dz);
+  while (d <= distance) {
+    const f = d / distance;
+    const [px, py] = worldToTrackPx(from.x + dx * f, from.z + dz * f);
     trackCtx.save();
     trackCtx.translate(px, py);
     trackCtx.rotate(-yaw);
-    trackCtx.fillStyle = "rgba(255, 255, 255, 0.30)";
-    trackCtx.fillRect(-1.7, -2.5, 3.4, 5.0);
-    trackCtx.fillStyle = "rgba(255, 255, 255, 0.54)";
-    trackCtx.fillRect(-1.5, -0.8, 3.0, 1.6);
+    trackCtx.fillStyle = "rgba(255, 255, 255, 0.95)";
+    trackCtx.fillRect(-0.23 * scale, -0.055 * scale, 0.46 * scale, 0.11 * scale);
     trackCtx.restore();
+    d += spacing;
   }
+  treadRemainder[index] = (treadRemainder[index] + distance) % spacing;
+  trackCtx.restore();
   trackTex.needsUpdate = true;
 }
 
@@ -755,7 +789,8 @@ function stampFootprint(wx, wz, angle) {
   trackCtx.rotate(angle);
   trackCtx.fillStyle = "rgba(255, 255, 255, 0.65)";
   trackCtx.beginPath();
-  trackCtx.ellipse(footSide * 1.4, 0, 1.35, 2.5, 0, 0, Math.PI * 2);
+  const scale = TRACK_RES / 1024;
+  trackCtx.ellipse(footSide * 1.4 * scale, 0, 1.35 * scale, 2.5 * scale, 0, 0, Math.PI * 2);
   trackCtx.fill();
   trackCtx.restore();
   footSide *= -1;
@@ -763,7 +798,7 @@ function stampFootprint(wx, wz, angle) {
 }
 
 // ======================== SALAR GROUND (MIRROR WATER + HEXAGONAL SALT) ========================
-const MAX_RIPPLES = 12;
+const MAX_RIPPLES = 24;
 const rippleData = Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector4(0, 0, -999, 0));
 let rippleCursor = 0;
 
@@ -810,7 +845,7 @@ const groundFS = [
   "uniform vec3 uHorizon;",
   "uniform vec3 uZenith;",
   "uniform float uNightFactor;",
-  "uniform vec4 uRipples[12];",
+  "uniform vec4 uRipples[24];",
   "varying vec3 vWorldPos;",
   "varying vec4 vReflCoord;",
   "",
@@ -889,7 +924,7 @@ const groundFS = [
   "  vec2 rippleGrad = vec2(0.0);",
   "  float rippleAmp = 0.0;",
   "  if (uWetness > 0.01) {",
-  "    for (int i = 0; i < 12; i++) {",
+  "    for (int i = 0; i < 24; i++) {",
   "      vec4 rp = uRipples[i];",
   "      if (rp.w > 0.001) {",
   "        float age = uTime - rp.z;",
@@ -1282,7 +1317,7 @@ function buildVehicle() {
   beamPlane.userData.ignorePhotoBounds = true;
   car.add(beamPlane);
 
-  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 16);
+  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 48);
   wheelGeo.rotateZ(Math.PI / 2);
   const rimGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.32, 12);
   rimGeo.rotateZ(Math.PI / 2);
@@ -1305,8 +1340,43 @@ function buildVehicle() {
     wheels.push({ pivot, spin, isFront: wz < 0 });
   }
 
+  // Soft dry-ground contact shadow beneath the chassis and each tire.
+  const shadowCanvas = document.createElement("canvas");
+  shadowCanvas.width = 256;
+  shadowCanvas.height = 384;
+  const shadowCtx = shadowCanvas.getContext("2d");
+  const shadowW = 3.4, shadowL = 5.8;
+  function softShadow(x, z, rx, rz, alpha) {
+    const cx = (x / shadowW + 0.5) * shadowCanvas.width;
+    const cy = (z / shadowL + 0.5) * shadowCanvas.height;
+    shadowCtx.save();
+    shadowCtx.translate(cx, cy);
+    shadowCtx.scale(rx / shadowW * shadowCanvas.width, rz / shadowL * shadowCanvas.height);
+    const g = shadowCtx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, "rgba(20, 26, 38, " + alpha + ")");
+    g.addColorStop(0.55, "rgba(20, 26, 38, " + (alpha * 0.72) + ")");
+    g.addColorStop(1, "rgba(20, 26, 38, 0)");
+    shadowCtx.fillStyle = g;
+    shadowCtx.fillRect(-1, -1, 2, 2);
+    shadowCtx.restore();
+  }
+  softShadow(0.12, 0.05, 1.45, 2.75, 0.30);
+  for (const [wx, , wz] of wheelPositions) softShadow(wx, wz, 0.40, 0.65, 0.58);
+  const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+  const contactShadowMat = new THREE.MeshBasicMaterial({
+    map: shadowTex, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
+  });
+  const contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(shadowW, shadowL), contactShadowMat);
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.012;
+  contactShadow.renderOrder = 1;
+  contactShadow.userData.ignorePhotoBounds = true;
+  contactShadow.visible = false;
+  car.add(contactShadow);
+
   scene.add(car);
-  return { car, bodyGrp, wheels, headlightMat, taillightMat, beamMat };
+  return { car, bodyGrp, wheels, contactShadow, headlightMat, taillightMat, beamMat };
 }
 
 const vehicle = buildVehicle();
@@ -2006,6 +2076,7 @@ const _up = new THREE.Vector3();
 const _look = new THREE.Vector3();
 
 function updateVehicle(dt) {
+  const previousPose = { x: carState.x, z: carState.z, yaw: carState.yaw };
   if (camMode === "tour") {
     tourAngle += dt * 0.14;
     const prevX = carState.x, prevZ = carState.z;
@@ -2061,13 +2132,30 @@ function updateVehicle(dt) {
   vehicle.taillightMat.emissiveIntensity = 0.4 + lampBoost * 1.8;
   vehicle.beamMat.opacity = THREE.MathUtils.clamp((skyState.nightFactor * 0.85 + skyState.sunsetFactor * 0.35), 0.0, 0.85);
 
+  const frameDist = Math.hypot(carState.x - previousPose.x, carState.z - previousPose.z);
+  // Do not connect separate staged poses or large jumps between camera modes.
+  if (camMode === "dino" || frameDist > 5) {
+    carState.lastTrackX = carState.x;
+    carState.lastTrackZ = carState.z;
+    return;
+  }
+  vehicle.car.updateMatrixWorld(true);
+  if (currentWetness < 0.55 && frameDist > 0.00001) {
+    vehicle.wheels.forEach((w, i) => {
+      stampWheelSegment(contactAtPose(w, previousPose), wheelContact(w), i);
+    });
+  }
+
   const movedDist = Math.hypot(carState.x - carState.lastTrackX, carState.z - carState.lastTrackZ);
   if (movedDist > 0.42) {
-    if (currentWetness < 0.55) {
-      stampTireTrack(carState.x, carState.z, carState.yaw);
-    }
     if (currentWetness > 0.35 && simTime - carState.lastRippleT > 0.38) {
-      addRipple(carState.x, carState.z, 0.85);
+      // Both rear tires disturb the water where they meet the surface.
+      for (const w of vehicle.wheels) {
+        if (!w.isFront) {
+          const contact = wheelContact(w);
+          addRipple(contact.x, contact.z, 0.55);
+        }
+      }
       carState.lastRippleT = simTime;
     }
     carState.lastTrackX = carState.x;
@@ -2180,19 +2268,29 @@ document.querySelectorAll("[data-photo-pose]").forEach((btn) => {
 
 function renderFrame() {
   if (camMode === "dino") applyPhotoCamera();
+  vehicle.contactShadow.material.opacity = 1.0 - THREE.MathUtils.smoothstep(currentWetness, 0.0, 0.8);
+  vehicle.contactShadow.visible = currentWetness < 0.8;
   if (currentWetness > 0.01) {
     updateReflectionCamera();
+    vehicle.contactShadow.visible = false;
     groundMesh.visible = false;
     renderer.setRenderTarget(reflectionRT);
     renderer.clear();
     renderer.render(scene, virtualCamera);
     renderer.setRenderTarget(null);
     groundMesh.visible = true;
+    vehicle.contactShadow.visible = currentWetness < 0.8;
   }
   renderer.render(scene, camera);
 }
 
-addRipple(carState.x, carState.z, 1.0);
+vehicle.car.updateMatrixWorld(true);
+for (const w of vehicle.wheels) {
+  if (!w.isFront) {
+    const contact = wheelContact(w);
+    addRipple(contact.x, contact.z, 0.7);
+  }
+}
 sampleSky(skyTime);
 updateStatusUI();
 
