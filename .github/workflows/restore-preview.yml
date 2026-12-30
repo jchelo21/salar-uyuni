@@ -1,0 +1,30 @@
+name: Restaurar imágenes binarias
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/restore-preview.yml
+
+permissions:
+  contents: write
+
+jobs:
+  restore-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decodificar y verificar imágenes
+        run: |
+          set -euo pipefail
+          base64 -d og-preview.jpg.b64 > og-preview.jpg
+          echo "a33d2221fac21b7bfa4831d4994970c54885e9b3eb355d57a68b2f210bf7e3a1  og-preview.jpg" | sha256sum -c -
+      - name: Guardar imágenes y eliminar archivos temporales
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add og-preview.jpg
+          git rm og-preview.jpg.b64
+          git commit -m "Restaurar imágenes binarias y quitar archivos temporales"
+          git push
