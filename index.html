@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a1020">
+<title>Salar de Uyuni · Espejo 3D</title>
+<meta name="description" content="Experiencia interactiva 3D del Salar de Uyuni, Bolivia: modo espejo con reflejo real del cielo y la Vía Láctea, modo seco con sal hexagonal y huellas, Volcán Tunupa, Isla Incahuasi y 4x4 manejable.">
+<link rel="canonical" href="https://jchelo21.github.io/salar-uyuni/">
+<meta property="og:title" content="Salar de Uyuni · Espejo 3D">
+<meta property="og:description" content="Recorre el Salar de Uyuni, Bolivia, en 3D: agua espejo, Vía Láctea reflejada, sal con huellas, un 4x4 y fotos de perspectiva forzada.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_BO">
+<meta property="og:url" content="https://jchelo21.github.io/salar-uyuni/">
+<meta property="og:image" content="https://jchelo21.github.io/salar-uyuni/og-preview.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Salar de Uyuni de noche con la Vía Láctea reflejada en el agua">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Salar de Uyuni · Espejo 3D">
+<meta name="twitter:description" content="Recorre el Salar de Uyuni, Bolivia, en 3D: agua espejo, Vía Láctea reflejada, sal con huellas, un 4x4 y fotos de perspectiva forzada.">
+<meta name="twitter:image" content="https://jchelo21.github.io/salar-uyuni/og-preview.jpg">
+<meta name="twitter:image:alt" content="Salar de Uyuni de noche con la Vía Láctea reflejada en el agua">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1328'/%3E%3Cpath d='M3 18 L12 10 L17 15 L21 11 L29 18 Z' fill='%23d8b8a4'/%3E%3Crect x='2' y='18' width='28' height='12' fill='%231b3556' opacity='.85'/%3E%3Ccircle cx='10' cy='7' r='1.3' fill='%23fff'/%3E%3Ccircle cx='22' cy='6' r='1.1' fill='%23ffd9a0'/%3E%3Ccircle cx='16' cy='5' r='1' fill='%23b6dcff'/%3E%3C/svg%3E">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+<style>
+  :root {
+    --bg: #080d1a;
+    --glass: rgba(10, 16, 30, 0.72);
+    --glass-strong: rgba(10, 16, 30, 0.86);
+    --border: rgba(190, 220, 255, 0.16);
+    --text: #eef4fc;
+    --muted: rgba(214, 228, 245, 0.78);
+    --accent: #6ec3ff;
+    --accent-bg: rgba(110, 195, 255, 0.22);
+    --accent-border: rgba(110, 195, 255, 0.58);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  #webgl-error {
+    display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    z-index: 50; max-width: min(460px, calc(100vw - 32px)); padding: 18px 20px;
+    border-radius: 14px; background: rgba(28, 12, 18, 0.95);
+    border: 1px solid rgba(255, 130, 140, 0.55); color: #ffecef;
+    font-size: 14px; line-height: 1.5; box-shadow: 0 14px 40px rgba(0,0,0,0.55);
+  }
+  #webgl-error h2 { margin: 0 0 6px; font-size: 16px; }
+
+  #title {
+    position: fixed; left: 12px; top: 12px; z-index: 8;
+    max-width: min(370px, calc(100vw - 220px));
+    padding: 10px 14px; border-radius: 13px;
+    background: var(--glass); border: 1px solid var(--border);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    pointer-events: none; box-shadow: 0 6px 22px rgba(0,0,0,0.28);
+  }
+  #title h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+  #title p { margin: 3px 0 0; font-size: 12px; color: var(--muted); line-height: 1.35; }
+
+  #status {
+    position: fixed; left: 12px; bottom: 12px; z-index: 8;
+    max-width: min(380px, calc(100vw - 24px));
+    padding: 8px 13px; border-radius: 12px;
+    background: var(--glass); border: 1px solid var(--border);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    pointer-events: none; font-size: 12.5px; line-height: 1.35;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.28);
+  }
+  #status strong { display: block; font-size: 13px; color: #fff; }
+  #status span { color: var(--muted); font-size: 11.5px; }
+
+  #top-actions {
+    position: fixed; right: 12px; top: 12px; z-index: 12;
+    display: flex; gap: 6px; align-items: center;
+  }
+  .pill-btn {
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 9px 14px; font-size: 13px; font-weight: 600;
+    background: var(--glass-strong); color: var(--text); cursor: pointer;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.32);
+    transition: background 0.16s, border-color 0.16s, transform 0.1s;
+  }
+  .pill-btn:hover { background: rgba(20, 32, 56, 0.92); border-color: rgba(190, 220, 255, 0.34); }
+  .pill-btn:active { transform: scale(0.97); }
+
+  #panel {
+    position: fixed; right: 12px; top: 58px; z-index: 10;
+    width: 286px; max-height: calc(100vh - 82px); overflow-y: auto;
+    padding: 13px; border-radius: 15px;
+    background: var(--glass-strong); border: 1px solid var(--border);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 12px 34px rgba(0,0,0,0.42); font-size: 13px;
+  }
+  #panel.hidden { display: none; }
+  .sec { margin: 0 0 12px; }
+  .sec:last-child { margin-bottom: 0; }
+  .lbl {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em;
+    color: var(--muted); margin-bottom: 6px; font-weight: 600;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .btn {
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 10px;
+    padding: 8px 9px; font-size: 12.5px; font-weight: 500;
+    background: rgba(255,255,255,0.06); color: var(--text);
+    cursor: pointer; text-align: center; transition: all 0.15s;
+  }
+  .btn:hover { background: rgba(255,255,255,0.13); }
+  .btn.active {
+    background: var(--accent-bg); border-color: var(--accent-border);
+    color: #fff; font-weight: 600;
+  }
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 10px; border-radius: 10px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+    margin-top: 6px; cursor: pointer; user-select: none; font-size: 12.5px;
+  }
+  .toggle-row input { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; }
+
+  .hint-box {
+    margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+    background: rgba(110, 195, 255, 0.09); border: 1px solid rgba(110, 195, 255, 0.2);
+    font-size: 11.5px; color: var(--muted); line-height: 1.4;
+  }
+
+  #joystick-wrap {
+    display: none; position: fixed; left: 18px; bottom: 72px; z-index: 11;
+    width: 112px; height: 112px; border-radius: 50%;
+    background: rgba(10, 16, 30, 0.52); border: 1.5px solid rgba(190, 220, 255, 0.28);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    touch-action: none; user-select: none;
+  }
+  #joystick-wrap.visible { display: block; }
+  #joystick-knob {
+    position: absolute; left: 50%; top: 50%; width: 44px; height: 44px;
+    margin: -22px 0 0 -22px; border-radius: 50%;
+    background: rgba(110, 195, 255, 0.55); border: 2px solid rgba(255,255,255,0.75);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35); pointer-events: none;
+  }
+
+  body.ui-hidden #title,
+  body.ui-hidden #status,
+  body.ui-hidden #panel,
+  body.ui-hidden #joystick-wrap,
+  body.ui-hidden #btn-toggle-panel { display: none !important; }
+  body.ui-hidden #btn-hide-ui { opacity: 0.35; padding: 7px 11px; font-size: 12px; }
+  body.ui-hidden #btn-hide-ui:hover { opacity: 0.95; }
+
+  @media (max-width: 720px) {
+    #top-actions { right: 10px; top: 10px; gap: 5px; }
+    .pill-btn { padding: 7px 11px; font-size: 12px; }
+    #title { left: 10px; top: 52px; max-width: calc(100vw - 20px); padding: 8px 11px; }
+    #title h1 { font-size: 14.5px; }
+    #title p { font-size: 11px; }
+    #panel { top: 52px; width: min(290px, calc(100vw - 20px)); max-height: calc(100vh - 110px); }
+    body.panel-open #title { opacity: 0; pointer-events: none; }
+    #status { bottom: 10px; left: 10px; padding: 7px 10px; font-size: 11.5px; }
+  }
+
+  #photo-frame { display:none; position:fixed; inset:8px; z-index:4; pointer-events:none; }
+  #photo-frame .corner { position:absolute; width:28px; height:28px; border-color:rgba(255,255,255,.85); border-style:solid; border-width:0; }
+  #photo-frame .tl { left:0; top:0; border-left-width:2px; border-top-width:2px; }
+  #photo-frame .tr { right:0; top:0; border-right-width:2px; border-top-width:2px; }
+  #photo-frame .bl { left:0; bottom:0; border-left-width:2px; border-bottom-width:2px; }
+  #photo-frame .br { right:0; bottom:0; border-right-width:2px; border-bottom-width:2px; }
+  #photo-caption { position:absolute; left:50%; bottom:67px; transform:translateX(-50%); white-space:nowrap; font-size:13px; font-weight:600; color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.85); }
+  #photo-bar { display:none; position:fixed; z-index:11; bottom:16px; left:50%; transform:translateX(-50%); gap:5px; padding:6px; border-radius:14px; background:var(--glass-strong); border:1px solid var(--border); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); max-width:calc(100vw - 20px); }
+  #photo-bar .btn { padding:8px 11px; white-space:nowrap; }
+  body.photo-mode #photo-frame { display:block; }
+  body.photo-mode #photo-bar { display:flex; }
+  body.photo-mode #status { display:none; }
+  body.ui-hidden #photo-bar { display:none !important; }
+  body.ui-hidden #photo-caption { bottom:12px; }
+  @media (max-width:720px) {
+    #photo-bar { width:calc(100vw - 20px); bottom:12px; display:none; }
+    body.photo-mode:not(.ui-hidden) #photo-bar { display:flex; }
+    #photo-bar .btn { flex:1; padding:9px 3px; font-size:11px; white-space:normal; }
+    #photo-caption { top:116px; bottom:auto; font-size:11px; }
+    body.panel-open #photo-caption { display:none; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="webgl-error" role="alert">
+  <h2>No se pudo iniciar WebGL</h2>
+  <p id="webgl-error-msg">Tu navegador o dispositivo no admite gráficos 3D WebGL. Intenta habilitar la aceleración por hardware o abrir esta página en Chrome, Firefox o Safari actualizado.</p>
+</div>
+
+<div id="title">
+  <h1>Salar de Uyuni · Espejo 3D</h1>
+  <p>Bolivia · 3.656 m s. n. m. · Volcán Tunupa e Isla Incahuasi</p>
+</div>
+
+<div id="top-actions">
+  <button id="btn-hide-ui" class="pill-btn" title="Ocultar toda la interfaz para grabar">Ocultar UI</button>
+  <button id="btn-toggle-panel" class="pill-btn" aria-expanded="false">Controles</button>
+</div>
+
+<aside id="panel" class="hidden" aria-label="Controles del Salar de Uyuni">
+  <div class="sec">
+    <div class="lbl"><span>Superficie</span></div>
+    <div class="grid-2">
+      <button class="btn active" data-surface="mirror">Espejo (Lluvias)</button>
+      <button class="btn" data-surface="dry">Seco (Sal)</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="lbl"><span>Cielo</span></div>
+    <div class="grid-2">
+      <button class="btn" data-sky="sunrise">Amanecer</button>
+      <button class="btn" data-sky="midday">Mediodía</button>
+      <button class="btn" data-sky="sunset">Atardecer</button>
+      <button class="btn active" data-sky="night">Noche ✨</button>
+    </div>
+    <label class="toggle-row">
+      <span>Ciclo automático del cielo</span>
+      <input type="checkbox" id="chk-auto-sky">
+    </label>
+  </div>
+
+  <div class="sec">
+    <div class="lbl"><span>Cámara y modo</span></div>
+    <div class="grid-2">
+      <button class="btn active" data-cam="tour">Recorrido</button>
+      <button class="btn" data-cam="free">Vista libre</button>
+      <button class="btn" data-cam="drive">Conducir 4x4</button>
+      <button class="btn" data-cam="dino">Foto Dino 🦖</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="lbl"><span>Acciones</span></div>
+    <div class="grid-2">
+      <button class="btn" id="btn-ripple">Crear onda</button>
+      <button class="btn" id="btn-clear-tracks">Limpiar huellas</button>
+    </div>
+    <div class="hint-box" id="panel-hint">
+      Toca el agua para crear ondas. En modo <b>Conducir 4x4</b> usa WASD, flechas o el joystick táctil.
+    </div>
+  </div>
+</aside>
+
+<div id="photo-frame" aria-hidden="true">
+  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  <div id="photo-caption"></div>
+</div>
+<div id="photo-bar" role="group" aria-label="Poses de Foto Dino">
+  <button class="btn active" data-photo-pose="eat" aria-pressed="true">A punto de comerlo</button>
+  <button class="btn" data-photo-pose="palm" aria-pressed="false">En la palma</button>
+  <button class="btn" data-photo-pose="run" aria-pressed="false">¡Corre!</button>
+</div>
+
+<div id="joystick-wrap" aria-label="Joystick para conducir el 4x4">
+  <div id="joystick-knob"></div>
+</div>
+
+<div id="status">
+  <strong id="status-main">Modo Espejo · Noche (Vía Láctea)</strong>
+  <span id="status-sub">Recorrido automático · Toca el agua para crear ondas</span>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const errBanner = document.getElementById("webgl-error");
+const errMsg = document.getElementById("webgl-error-msg");
+function showError(msg) {
+  errMsg.textContent = msg;
+  errBanner.style.display = "block";
+}
+
+let renderer;
+try {
+  const testCanvas = document.createElement("canvas");
+  const gl = testCanvas.getContext("webgl2") || testCanvas.getContext("webgl") || testCanvas.getContext("experimental-webgl");
+  if (!gl) throw new Error("WebGL no está disponible en este navegador.");
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: false });
+} catch (e) {
+  showError("No se pudo inicializar WebGL: " + (e && e.message ? e.message : String(e)));
+  throw e;
+}
+
+const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 768;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.getElementById("app").appendChild(renderer.domElement);
+
+renderer.domElement.addEventListener("webglcontextlost", (e) => {
+  e.preventDefault();
+  showError("Se perdió el contexto gráfico WebGL. Recarga la página para continuar.");
+});
+
+// ======================== SCENE & CAMERAS ========================
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 4200);
+camera.position.set(-22, 4.2, 34);
+
+const virtualCamera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 4200);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = Math.PI * 0.492;
+controls.minPolarAngle = 0.08;
+controls.minDistance = 4;
+controls.maxDistance = 175;
+controls.target.set(0, 2.2, -18);
+
+function createReflectionTarget() {
+  const scale = isMobile ? 0.55 : 0.72;
+  const maxDim = isMobile ? 640 : 1024;
+  const w = Math.min(maxDim, Math.max(256, Math.floor(window.innerWidth * scale)));
+  const h = Math.min(maxDim, Math.max(256, Math.floor(window.innerHeight * scale)));
+  return new THREE.WebGLRenderTarget(w, h, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    type: THREE.UnsignedByteType,
+    depthBuffer: true,
+    stencilBuffer: false,
+  });
+}
+let reflectionRT = createReflectionTarget();
+const textureMatrix = new THREE.Matrix4();
+const biasMatrix = new THREE.Matrix4().set(
+  0.5, 0.0, 0.0, 0.5,
+  0.0, 0.5, 0.0, 0.5,
+  0.0, 0.0, 0.5, 0.5,
+  0.0, 0.0, 0.0, 1.0
+);
+
+// ======================== LIGHTING ========================
+const sunLight = new THREE.DirectionalLight(0xffffff, 1.8);
+sunLight.position.set(120, 80, -200);
+scene.add(sunLight);
+
+const hemiLight = new THREE.HemisphereLight(0x88b8ff, 0x334455, 0.65);
+scene.add(hemiLight);
+
+const ambientLight = new THREE.AmbientLight(0x3a4a68, 0.35);
+scene.add(ambientLight);
+
+// ======================== SKY PRESETS & INTERPOLATION ========================
+const SKY_PRESETS = {
+  sunrise: {
+    t: 0.0,
+    label: "Amanecer",
+    sunAz: 0.62, sunEl: 0.085,
+    zenith: new THREE.Color(0x284e82),
+    mid: new THREE.Color(0x8f88b8),
+    horizon: new THREE.Color(0xf5b18c),
+    sunColor: new THREE.Color(0xffd098),
+    sunIntensity: 1.55,
+    hemiSky: new THREE.Color(0xffcfb0),
+    hemiGround: new THREE.Color(0x6e5e68),
+    hemiIntensity: 0.78,
+    ambientIntensity: 0.34,
+    nightFactor: 0.08,
+    sunsetFactor: 0.78,
+    cloudOpacity: 0.42,
+    cloudLight: new THREE.Color(0xffdcb8),
+    cloudShadow: new THREE.Color(0x7c6f94),
+    exposure: 1.04,
+  },
+  midday: {
+    t: 0.28,
+    label: "Mediodía",
+    sunAz: 0.32, sunEl: 0.78,
+    zenith: new THREE.Color(0x1652a8),
+    mid: new THREE.Color(0x4b93df),
+    horizon: new THREE.Color(0xcce4f8),
+    sunColor: new THREE.Color(0xfff9ee),
+    sunIntensity: 2.05,
+    hemiSky: new THREE.Color(0xc2e2ff),
+    hemiGround: new THREE.Color(0xe0e6ef),
+    hemiIntensity: 1.08,
+    ambientIntensity: 0.42,
+    nightFactor: 0.0,
+    sunsetFactor: 0.0,
+    cloudOpacity: 0.56,
+    cloudLight: new THREE.Color(0xffffff),
+    cloudShadow: new THREE.Color(0xa6bfd8),
+    exposure: 1.0,
+  },
+  sunset: {
+    t: 0.56,
+    label: "Atardecer rosado",
+    sunAz: -0.44, sunEl: 0.055,
+    zenith: new THREE.Color(0x1b1d4a),
+    mid: new THREE.Color(0x8d487c),
+    horizon: new THREE.Color(0xf68fa0),
+    sunColor: new THREE.Color(0xffa878),
+    sunIntensity: 1.45,
+    hemiSky: new THREE.Color(0xf59ab0),
+    hemiGround: new THREE.Color(0x5b405e),
+    hemiIntensity: 0.74,
+    ambientIntensity: 0.32,
+    nightFactor: 0.16,
+    sunsetFactor: 1.0,
+    cloudOpacity: 0.52,
+    cloudLight: new THREE.Color(0xffb5a8),
+    cloudShadow: new THREE.Color(0x56345c),
+    exposure: 1.08,
+  },
+  night: {
+    t: 0.80,
+    label: "Noche (Vía Láctea)",
+    sunAz: -0.65, sunEl: 0.42,
+    zenith: new THREE.Color(0x030612),
+    mid: new THREE.Color(0x071127),
+    horizon: new THREE.Color(0x10223e),
+    sunColor: new THREE.Color(0x9ec0f5),
+    sunIntensity: 0.55,
+    hemiSky: new THREE.Color(0x2c4a78),
+    hemiGround: new THREE.Color(0x0d1526),
+    hemiIntensity: 0.56,
+    ambientIntensity: 0.34,
+    nightFactor: 1.0,
+    sunsetFactor: 0.0,
+    cloudOpacity: 0.08,
+    cloudLight: new THREE.Color(0x30486e),
+    cloudShadow: new THREE.Color(0x091122),
+    exposure: 1.18,
+  },
+};
+
+const SKY_STOPS = [
+  { t: 0.0, key: "sunrise" },
+  { t: 0.28, key: "midday" },
+  { t: 0.56, key: "sunset" },
+  { t: 0.80, key: "night" },
+  { t: 1.0, key: "sunrise" },
+];
+
+const skyState = {
+  zenith: new THREE.Color(),
+  mid: new THREE.Color(),
+  horizon: new THREE.Color(),
+  sunColor: new THREE.Color(),
+  sunDir: new THREE.Vector3(0, 0.5, -1),
+  cloudLight: new THREE.Color(),
+  cloudShadow: new THREE.Color(),
+  nightFactor: 1.0,
+  sunsetFactor: 0.0,
+  cloudOpacity: 0.1,
+};
+
+function sampleSky(tNorm) {
+  const t = ((tNorm % 1) + 1) % 1;
+  let a = SKY_STOPS[0], b = SKY_STOPS[1];
+  for (let i = 0; i < SKY_STOPS.length - 1; i++) {
+    if (t >= SKY_STOPS[i].t && t <= SKY_STOPS[i + 1].t) {
+      a = SKY_STOPS[i];
+      b = SKY_STOPS[i + 1];
+      break;
+    }
+  }
+  const fRaw = (t - a.t) / Math.max(0.0001, b.t - a.t);
+  const f = fRaw * fRaw * (3 - 2 * fRaw);
+  const pa = SKY_PRESETS[a.key];
+  const pb = SKY_PRESETS[b.key];
+
+  skyState.zenith.copy(pa.zenith).lerp(pb.zenith, f);
+  skyState.mid.copy(pa.mid).lerp(pb.mid, f);
+  skyState.horizon.copy(pa.horizon).lerp(pb.horizon, f);
+  skyState.sunColor.copy(pa.sunColor).lerp(pb.sunColor, f);
+  skyState.cloudLight.copy(pa.cloudLight).lerp(pb.cloudLight, f);
+  skyState.cloudShadow.copy(pa.cloudShadow).lerp(pb.cloudShadow, f);
+
+  const az = THREE.MathUtils.lerp(pa.sunAz, pb.sunAz, f);
+  const el = THREE.MathUtils.lerp(pa.sunEl, pb.sunEl, f);
+  skyState.sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
+
+  skyState.nightFactor = THREE.MathUtils.lerp(pa.nightFactor, pb.nightFactor, f);
+  skyState.sunsetFactor = THREE.MathUtils.lerp(pa.sunsetFactor, pb.sunsetFactor, f);
+  skyState.cloudOpacity = THREE.MathUtils.lerp(pa.cloudOpacity, pb.cloudOpacity, f);
+
+  sunLight.position.copy(skyState.sunDir).multiplyScalar(280);
+  sunLight.color.copy(skyState.sunColor);
+  sunLight.intensity = THREE.MathUtils.lerp(pa.sunIntensity, pb.sunIntensity, f);
+
+  hemiLight.color.copy(pa.hemiSky).lerp(pb.hemiSky, f);
+  hemiLight.groundColor.copy(pa.hemiGround).lerp(pb.hemiGround, f);
+  hemiLight.intensity = THREE.MathUtils.lerp(pa.hemiIntensity, pb.hemiIntensity, f);
+  ambientLight.intensity = THREE.MathUtils.lerp(pa.ambientIntensity, pb.ambientIntensity, f);
+
+  renderer.toneMappingExposure = THREE.MathUtils.lerp(pa.exposure, pb.exposure, f);
+}
+
+// ======================== PROCEDURAL SKY DOME (WITH MILKY WAY) ========================
+const skyUniforms = {
+  uTime: { value: 0 },
+  uSunDir: { value: new THREE.Vector3(0, 0.3, -1) },
+  uZenith: { value: new THREE.Color(0x030612) },
+  uMid: { value: new THREE.Color(0x071127) },
+  uHorizon: { value: new THREE.Color(0x10223e) },
+  uSunColor: { value: new THREE.Color(0x9ec0f5) },
+  uNightFactor: { value: 1.0 },
+  uSunsetFactor: { value: 0.0 },
+  uCloudOpacity: { value: 0.1 },
+  uCloudLight: { value: new THREE.Color(0xffffff) },
+  uCloudShadow: { value: new THREE.Color(0x556688) },
+};
+
+const skyVS = [
+  "varying vec3 vDir;",
+  "void main() {",
+  "  vDir = normalize(position);",
+  "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);",
+  "}"
+].join("\n");
+
+const skyFS = [
+  "uniform float uTime;",
+  "uniform vec3 uSunDir;",
+  "uniform vec3 uZenith;",
+  "uniform vec3 uMid;",
+  "uniform vec3 uHorizon;",
+  "uniform vec3 uSunColor;",
+  "uniform float uNightFactor;",
+  "uniform float uSunsetFactor;",
+  "uniform float uCloudOpacity;",
+  "uniform vec3 uCloudLight;",
+  "uniform vec3 uCloudShadow;",
+  "varying vec3 vDir;",
+  "",
+  "float hash21(vec2 p) {",
+  "  p = fract(p * vec2(123.34, 456.21));",
+  "  p += dot(p, p + 45.32);",
+  "  return fract(p.x * p.y);",
+  "}",
+  "float hash31(vec3 p) {",
+  "  p = fract(p * vec3(443.897, 441.423, 437.195));",
+  "  p += dot(p, p.yzx + 19.19);",
+  "  return fract((p.x + p.y) * p.z);",
+  "}",
+  "float noise2(vec2 p) {",
+  "  vec2 i = floor(p);",
+  "  vec2 f = fract(p);",
+  "  vec2 u = f * f * (3.0 - 2.0 * f);",
+  "  return mix(",
+  "    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),",
+  "    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),",
+  "    u.y",
+  "  );",
+  "}",
+  "float fbm(vec2 p) {",
+  "  float v = 0.0, a = 0.5;",
+  "  mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);",
+  "  for (int i = 0; i < 5; i++) {",
+  "    v += a * noise2(p);",
+  "    p = rot * p * 2.03 + vec2(13.7, 9.2);",
+  "    a *= 0.5;",
+  "  }",
+  "  return v;",
+  "}",
+  "vec3 starLayer(vec3 d, float scale, float density, float time) {",
+  "  vec3 p = d * scale;",
+  "  vec3 id = floor(p);",
+  "  vec3 f = fract(p) - 0.5;",
+  "  float r = hash31(id);",
+  "  if (r < density) return vec3(0.0);",
+  "  vec3 jitter = vec3(hash31(id + 1.3), hash31(id + 2.7), hash31(id + 4.1)) - 0.5;",
+  "  float dist = length(f - jitter * 0.55);",
+  "  float bright = smoothstep(0.18, 0.015, dist);",
+  "  float twinkle = 0.72 + 0.28 * sin(time * (1.8 + r * 4.5) + r * 62.8);",
+  "  float mag = pow((r - density) / (1.0 - density), 2.2);",
+  "  vec3 col = mix(vec3(0.75, 0.86, 1.0), vec3(1.0, 0.88, 0.72), hash31(id + 7.9));",
+  "  return col * bright * twinkle * (0.45 + 1.8 * mag);",
+  "}",
+  "void main() {",
+  "  vec3 d = normalize(vDir);",
+  "  float h = clamp(d.y, 0.0, 1.0);",
+  "  vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.24, h));",
+  "  col = mix(col, uZenith, smoothstep(0.18, 0.82, h));",
+  "  float sunCos = dot(d, normalize(uSunDir));",
+  "  float horizGlow = exp(-h * 7.5) * pow(max(sunCos * 0.5 + 0.5, 0.0), 2.2);",
+  "  col += uSunColor * horizGlow * (0.38 * uSunsetFactor + 0.14 * (1.0 - uNightFactor));",
+  "  if (uNightFactor < 0.85) {",
+  "    float dayVis = 1.0 - smoothstep(0.25, 0.85, uNightFactor);",
+  "    float halo = pow(max(sunCos, 0.0), 18.0) * 0.45 + pow(max(sunCos, 0.0), 180.0) * 0.9;",
+  "    float disk = smoothstep(0.99935, 0.99975, sunCos);",
+  "    col += uSunColor * (halo + disk * 2.4) * dayVis;",
+  "  }",
+  "  if (uCloudOpacity > 0.01 && h > 0.01) {",
+  "    vec2 cuv = d.xz / (h + 0.17) * 0.95 + vec2(uTime * 0.0045, uTime * 0.0018);",
+  "    float c1 = fbm(cuv);",
+  "    float c2 = fbm(cuv * 2.1 + vec2(4.2, -3.1));",
+  "    float cloud = smoothstep(0.47, 0.78, c1 * 0.72 + c2 * 0.28);",
+  "    float fadeH = smoothstep(0.015, 0.18, h) * (1.0 - smoothstep(0.75, 0.99, h) * 0.35);",
+  "    float sunRim = smoothstep(0.35, 0.85, c2) * (0.4 + 0.6 * max(sunCos, 0.0));",
+  "    vec3 cCol = mix(uCloudShadow, uCloudLight, clamp(sunRim + 0.35, 0.0, 1.0));",
+  "    if (uSunsetFactor > 0.1) {",
+  "      cCol = mix(cCol, uSunColor * 1.15, uSunsetFactor * pow(max(sunCos * 0.5 + 0.5, 0.0), 2.5) * 0.65);",
+  "    }",
+  "    col = mix(col, cCol, cloud * fadeH * uCloudOpacity);",
+  "  }",
+  "  if (uNightFactor > 0.02 && h > 0.002) {",
+  "    float nightFade = uNightFactor * smoothstep(0.005, 0.10, h);",
+  "    vec3 gUp = normalize(vec3(0.58, 0.46, 0.67));",
+  "    vec3 gFwd = normalize(cross(vec3(0.0, 1.0, 0.0), gUp));",
+  "    vec3 gRight = normalize(cross(gUp, gFwd));",
+  "    float gLat = dot(d, gUp);",
+  "    float gLon = atan(dot(d, gRight), dot(d, gFwd));",
+  "    float coreBand = exp(-gLat * gLat * 18.0);",
+  "    float wideBand = exp(-gLat * gLat * 4.8);",
+  "    float coreDir = pow(max(dot(d, normalize(vec3(-0.22, 0.34, -0.91))), 0.0), 2.2);",
+  "    vec2 mwUV = vec2(gLon * 3.1, gLat * 8.5);",
+  "    float mwCloud = fbm(mwUV + vec2(1.7, 0.4));",
+  "    float mwDetail = fbm(mwUV * 3.4 - vec2(3.1, 2.2));",
+  "    float mwFine = fbm(mwUV * 7.5 + vec2(6.2, -1.9));",
+  "    float dustRift = smoothstep(0.38, 0.66, fbm(mwUV * 2.2 + vec2(0.0, 5.4)));",
+  "    vec3 armCol = mix(vec3(0.12, 0.24, 0.52), vec3(0.42, 0.58, 0.88), mwDetail);",
+  "    vec3 coreCol = mix(vec3(0.76, 0.58, 0.42), vec3(1.0, 0.86, 0.68), mwCloud * 0.65 + mwFine * 0.35);",
+  "    vec3 nebulaCol = vec3(0.62, 0.30, 0.58) * smoothstep(0.60, 0.84, mwDetail) * coreBand;",
+  "    float mwIntensity = (wideBand * 0.22 + coreBand * (0.50 + 0.78 * coreDir)) * (0.35 + 0.55 * mwCloud + 0.35 * mwFine);",
+  "    mwIntensity *= mix(1.0, 0.16, dustRift * exp(-gLat * gLat * 52.0));",
+  "    vec3 mwColor = mix(armCol, coreCol, clamp(coreDir * 0.8 + coreBand * 0.25, 0.0, 1.0)) * mwIntensity + nebulaCol * 0.26;",
+  "    col += mwColor * nightFade * 0.86;",
+  "    vec3 stars = starLayer(d, 95.0, 0.966, uTime) * 0.95;",
+  "    stars += starLayer(d, 195.0, 0.974 - coreBand * 0.032, uTime) * (0.65 + coreBand * 0.75);",
+  "    stars += starLayer(d, 340.0, 0.980 - coreBand * 0.04, uTime) * (0.30 + coreBand * 0.65);",
+  "    col += stars * nightFade;",
+  "  }",
+  "  col = mix(uHorizon, col, smoothstep(0.0, 0.025, h));",
+  "  gl_FragColor = vec4(col, 1.0);",
+  "}"
+].join("\n");
+
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: skyUniforms,
+  vertexShader: skyVS,
+  fragmentShader: skyFS,
+});
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 32), skyMat);
+scene.add(skyDome);
+
+// ======================== HERO 3D STARFIELD POINTS ========================
+const starCount = 1600;
+const starPos = new Float32Array(starCount * 3);
+const starCol = new Float32Array(starCount * 3);
+const cBlue = new THREE.Color(0xb8d8ff);
+const cWhite = new THREE.Color(0xffffff);
+const cGold = new THREE.Color(0xffe1b5);
+let seed = 1337;
+function rand() {
+  seed = (seed * 16807) % 2147483647;
+  return (seed - 1) / 2147483646;
+}
+for (let i = 0; i < starCount; i++) {
+  const u = rand();
+  const v = rand();
+  const theta = u * Math.PI * 2;
+  const phi = Math.acos(0.04 + v * 0.96);
+  const r = 1950;
+  starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+  starPos[i * 3 + 1] = r * Math.cos(phi);
+  starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+  const pick = rand();
+  const col = pick < 0.35 ? cBlue : pick < 0.78 ? cWhite : cGold;
+  const br = 0.55 + rand() * 0.45;
+  starCol[i * 3] = col.r * br;
+  starCol[i * 3 + 1] = col.g * br;
+  starCol[i * 3 + 2] = col.b * br;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+starGeo.setAttribute("color", new THREE.BufferAttribute(starCol, 3));
+const starPointsMat = new THREE.PointsMaterial({
+  size: 4.5,
+  sizeAttenuation: true,
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.9,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+});
+const starPoints = new THREE.Points(starGeo, starPointsMat);
+scene.add(starPoints);
+
+// ======================== TRACK CANVAS (DRY MODE FOOTPRINTS & TIRE TRACKS) ========================
+const TRACK_RES = 1024;
+const TRACK_EXTENT = 135;
+const trackCanvas = document.createElement("canvas");
+trackCanvas.width = TRACK_RES;
+trackCanvas.height = TRACK_RES;
+const trackCtx = trackCanvas.getContext("2d");
+const trackTex = new THREE.CanvasTexture(trackCanvas);
+trackTex.flipY = false;
+trackTex.wrapS = THREE.ClampToEdgeWrapping;
+trackTex.wrapT = THREE.ClampToEdgeWrapping;
+trackTex.minFilter = THREE.LinearFilter;
+trackTex.magFilter = THREE.LinearFilter;
+function clearTracks() {
+  trackCtx.fillStyle = "#000000";
+  trackCtx.fillRect(0, 0, TRACK_RES, TRACK_RES);
+  trackTex.needsUpdate = true;
+}
+clearTracks();
+
+function worldToTrackPx(wx, wz) {
+  const u = (wx / (TRACK_EXTENT * 2)) + 0.5;
+  const v = (wz / (TRACK_EXTENT * 2)) + 0.5;
+  return [u * TRACK_RES, v * TRACK_RES];
+}
+
+function stampTireTrack(wx, wz, yaw) {
+  const halfTrack = 0.88;
+  const cos = Math.cos(yaw), sin = Math.sin(yaw);
+  const rx = cos * halfTrack;
+  const rz = -sin * halfTrack;
+  for (const side of [-1, 1]) {
+    const [px, py] = worldToTrackPx(wx + rx * side, wz + rz * side);
+    if (px < 4 || px > TRACK_RES - 4 || py < 4 || py > TRACK_RES - 4) continue;
+    trackCtx.save();
+    trackCtx.translate(px, py);
+    trackCtx.rotate(-yaw);
+    trackCtx.fillStyle = "rgba(255, 255, 255, 0.30)";
+    trackCtx.fillRect(-1.7, -2.5, 3.4, 5.0);
+    trackCtx.fillStyle = "rgba(255, 255, 255, 0.54)";
+    trackCtx.fillRect(-1.5, -0.8, 3.0, 1.6);
+    trackCtx.restore();
+  }
+  trackTex.needsUpdate = true;
+}
+
+let footSide = 1;
+function stampFootprint(wx, wz, angle) {
+  const [px, py] = worldToTrackPx(wx, wz);
+  if (px < 4 || px > TRACK_RES - 4 || py < 4 || py > TRACK_RES - 4) return;
+  trackCtx.save();
+  trackCtx.translate(px, py);
+  trackCtx.rotate(angle);
+  trackCtx.fillStyle = "rgba(255, 255, 255, 0.65)";
+  trackCtx.beginPath();
+  trackCtx.ellipse(footSide * 1.4, 0, 1.35, 2.5, 0, 0, Math.PI * 2);
+  trackCtx.fill();
+  trackCtx.restore();
+  footSide *= -1;
+  trackTex.needsUpdate = true;
+}
+
+// ======================== SALAR GROUND (MIRROR WATER + HEXAGONAL SALT) ========================
+const MAX_RIPPLES = 12;
+const rippleData = Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector4(0, 0, -999, 0));
+let rippleCursor = 0;
+
+function addRipple(x, z, strength = 1.0) {
+  rippleData[rippleCursor].set(x, z, simTime, strength);
+  rippleCursor = (rippleCursor + 1) % MAX_RIPPLES;
+}
+
+const groundUniforms = {
+  tReflection: { value: reflectionRT.texture },
+  uTextureMatrix: { value: textureMatrix },
+  tTracks: { value: trackTex },
+  uTrackExtent: { value: TRACK_EXTENT },
+  uWetness: { value: 1.0 },
+  uTime: { value: 0 },
+  uSunDir: { value: new THREE.Vector3(0, 0.5, -1) },
+  uSunColor: { value: new THREE.Color(0xffffff) },
+  uHorizon: { value: new THREE.Color(0x10223e) },
+  uZenith: { value: new THREE.Color(0x030612) },
+  uNightFactor: { value: 1.0 },
+  uRipples: { value: rippleData },
+};
+
+const groundVS = [
+  "uniform mat4 uTextureMatrix;",
+  "varying vec3 vWorldPos;",
+  "varying vec4 vReflCoord;",
+  "void main() {",
+  "  vec4 wp = modelMatrix * vec4(position, 1.0);",
+  "  vWorldPos = wp.xyz;",
+  "  vReflCoord = uTextureMatrix * wp;",
+  "  gl_Position = projectionMatrix * viewMatrix * wp;",
+  "}"
+].join("\n");
+
+const groundFS = [
+  "uniform sampler2D tReflection;",
+  "uniform sampler2D tTracks;",
+  "uniform float uTrackExtent;",
+  "uniform float uWetness;",
+  "uniform float uTime;",
+  "uniform vec3 uSunDir;",
+  "uniform vec3 uSunColor;",
+  "uniform vec3 uHorizon;",
+  "uniform vec3 uZenith;",
+  "uniform float uNightFactor;",
+  "uniform vec4 uRipples[12];",
+  "varying vec3 vWorldPos;",
+  "varying vec4 vReflCoord;",
+  "",
+  "vec2 hash22(vec2 p) {",
+  "  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));",
+  "  return fract(sin(p) * 43758.5453);",
+  "}",
+  "float hash21(vec2 p) {",
+  "  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);",
+  "}",
+  "vec2 voronoiSalt(vec2 x) {",
+  "  vec2 n = floor(x);",
+  "  vec2 f = fract(x);",
+  "  vec2 mg = vec2(0.0), mr = vec2(0.0);",
+  "  float md = 8.0;",
+  "  float cellId = 0.0;",
+  "  for (int j = -1; j <= 1; j++) {",
+  "    for (int i = -1; i <= 1; i++) {",
+  "      vec2 g = vec2(float(i), float(j));",
+  "      vec2 o = 0.16 + 0.68 * hash22(n + g);",
+  "      vec2 r = g + o - f;",
+  "      float d = dot(r, r);",
+  "      if (d < md) {",
+  "        md = d; mr = r; mg = g;",
+  "        cellId = hash21(n + g);",
+  "      }",
+  "    }",
+  "  }",
+  "  md = 8.0;",
+  "  for (int j = -1; j <= 1; j++) {",
+  "    for (int i = -1; i <= 1; i++) {",
+  "      vec2 g = mg + vec2(float(i), float(j));",
+  "      vec2 o = 0.16 + 0.68 * hash22(n + g);",
+  "      vec2 r = g + o - f;",
+  "      if (dot(mr - r, mr - r) > 0.0001) {",
+  "        md = min(md, dot(0.5 * (mr + r), normalize(r - mr)));",
+  "      }",
+  "    }",
+  "  }",
+  "  return vec2(md, cellId);",
+  "}",
+  "void main() {",
+  "  vec3 viewVec = cameraPosition - vWorldPos;",
+  "  float distCam = length(viewVec);",
+  "  vec3 V = viewVec / max(distCam, 0.001);",
+  "  vec3 L = normalize(uSunDir);",
+  "  vec2 saltUV = vWorldPos.xz * 0.44;",
+  "  vec2 vor = voronoiSalt(saltUV);",
+  "  float edgeDist = vor.x;",
+  "  float cellTone = vor.y;",
+  "  float detailFade = 1.0 - smoothstep(45.0, 260.0, distCam);",
+  "  float ridge = (1.0 - smoothstep(0.0, 0.13, edgeDist)) * detailFade;",
+  "  float innerRim = smoothstep(0.02, 0.07, edgeDist) * (1.0 - smoothstep(0.07, 0.17, edgeDist)) * detailFade;",
+  "  vec3 saltBase = mix(vec3(0.89, 0.90, 0.92), vec3(0.97, 0.96, 0.95), cellTone * 0.55 + 0.35);",
+  "  saltBase = mix(saltBase, vec3(1.0, 0.985, 0.96), ridge * 0.70);",
+  "  saltBase *= (1.0 - innerRim * 0.13);",
+  "  vec2 trackUV = (vWorldPos.xz / (uTrackExtent * 2.0)) + 0.5;",
+  "  float inBounds = step(0.01, trackUV.x) * step(trackUV.x, 0.99) * step(0.01, trackUV.y) * step(trackUV.y, 0.99);",
+  "  float track = texture2D(tTracks, clamp(trackUV, 0.0, 1.0)).r * inBounds;",
+  "  float eps = 1.0 / 1024.0;",
+  "  float tL = texture2D(tTracks, clamp(trackUV - vec2(eps, 0.0), 0.0, 1.0)).r * inBounds;",
+  "  float tR = texture2D(tTracks, clamp(trackUV + vec2(eps, 0.0), 0.0, 1.0)).r * inBounds;",
+  "  float tD = texture2D(tTracks, clamp(trackUV - vec2(0.0, eps), 0.0, 1.0)).r * inBounds;",
+  "  float tU = texture2D(tTracks, clamp(trackUV + vec2(0.0, eps), 0.0, 1.0)).r * inBounds;",
+  "  vec3 trackCol = vec3(0.56, 0.59, 0.64);",
+  "  saltBase = mix(saltBase, trackCol, clamp(track * 0.88, 0.0, 0.88));",
+  "  vec3 saltN = normalize(vec3((tL - tR) * 2.8, 1.0, (tD - tU) * 2.8));",
+  "  float NdotL = max(dot(saltN, L), 0.0);",
+  "  vec3 skyAmb = mix(uHorizon, uZenith, 0.35) * mix(0.65, 0.42, uNightFactor);",
+  "  vec3 sunTerm = uSunColor * NdotL * mix(0.95, 0.38, uNightFactor);",
+  "  float sparkleHash = hash21(floor(vWorldPos.xz * 7.5));",
+  "  vec3 H = normalize(L + V);",
+  "  float specSalt = pow(max(dot(saltN, H), 0.0), 36.0) * (0.2 + 0.8 * step(0.86, sparkleHash)) * detailFade * (1.0 - uNightFactor * 0.6);",
+  "  vec3 dryColor = saltBase * (skyAmb + sunTerm + vec3(0.18 * (1.0 - uNightFactor))) + uSunColor * specSalt * 0.55;",
+  "  dryColor *= (1.0 + ridge * 0.08 - innerRim * 0.07);",
+  "  vec2 rippleGrad = vec2(0.0);",
+  "  float rippleAmp = 0.0;",
+  "  if (uWetness > 0.01) {",
+  "    for (int i = 0; i < 12; i++) {",
+  "      vec4 rp = uRipples[i];",
+  "      if (rp.w > 0.001) {",
+  "        float age = uTime - rp.z;",
+  "        if (age > 0.0 && age < 6.5) {",
+  "          vec2 dVec = vWorldPos.xz - rp.xy;",
+  "          float d = length(dVec);",
+  "          float radius = age * 4.4;",
+  "          float width = 1.6 + age * 1.15;",
+  "          float env = exp(-pow(d - radius, 2.0) / width) * exp(-age * 0.52) * rp.w;",
+  "          float wave = cos((d - radius) * 4.6) * env;",
+  "          rippleGrad += (dVec / max(d, 0.05)) * wave * 0.095;",
+  "          rippleAmp += abs(wave);",
+  "        }",
+  "      }",
+  "    }",
+  "    float micro = sin(vWorldPos.x * 0.55 + uTime * 0.9) * cos(vWorldPos.z * 0.48 - uTime * 0.7) * 0.0012;",
+  "    rippleGrad += vec2(micro, -micro * 0.8);",
+  "  }",
+  "  vec3 waterN = normalize(vec3(-rippleGrad.x * 3.8, 1.0, -rippleGrad.y * 3.8));",
+  "  vec2 reflUV = vReflCoord.xy / max(vReflCoord.w, 0.0001);",
+  "  vec2 distUV = clamp(reflUV + rippleGrad * (0.28 + 0.14 / max(distCam * 0.08, 0.4)), vec2(0.002), vec2(0.998));",
+  "  vec3 reflCol = texture2D(tReflection, distUV).rgb;",
+  "  vec3 Hw = normalize(L + V);",
+  "  float waterSpec = pow(max(dot(waterN, Hw), 0.0), 110.0) * (0.55 + rippleAmp * 2.2);",
+  "  float rippleHighlight = clamp(rippleAmp * 0.18, 0.0, 0.25);",
+  "  float fresnel = mix(0.74, 0.99, pow(1.0 - max(dot(V, waterN), 0.0), 2.8));",
+  "  vec3 underWater = dryColor * vec3(0.78, 0.86, 0.94);",
+  "  vec3 mirrorColor = mix(underWater, reflCol, fresnel) + uSunColor * (waterSpec * 0.55 + rippleHighlight * 0.22);",
+  "  vec3 finalCol = mix(dryColor, mirrorColor, uWetness);",
+  "  float fogStart = mix(260.0, 620.0, uWetness);",
+  "  float fogEnd = mix(1350.0, 1750.0, uWetness);",
+  "  float horizonFog = smoothstep(fogStart, fogEnd, distCam);",
+  "  finalCol = mix(finalCol, uHorizon, horizonFog);",
+  "  gl_FragColor = vec4(finalCol, 1.0);",
+  "}"
+].join("\n");
+
+const groundMat = new THREE.ShaderMaterial({
+  uniforms: groundUniforms,
+  vertexShader: groundVS,
+  fragmentShader: groundFS,
+});
+
+const groundMesh = new THREE.Mesh(new THREE.CircleGeometry(1800, 128), groundMat);
+groundMesh.rotation.x = -Math.PI / 2;
+groundMesh.position.y = 0;
+scene.add(groundMesh);
+
+// ======================== SCENERY: VOLCÁN TUNUPA ========================
+function smoothstepJS(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function ridgeNoise(x, z) {
+  let v = 0, a = 0.5, f = 1.0;
+  for (let i = 0; i < 4; i++) {
+    const n = Math.sin(x * f * 1.7 + Math.cos(z * f * 1.9)) * Math.cos(z * f * 1.6 - Math.sin(x * f * 1.3));
+    v += a * (1.0 - Math.abs(n));
+    f *= 2.15; a *= 0.48;
+  }
+  return v;
+}
+
+function buildTunupa() {
+  const w = 520, d = 240, segW = 128, segD = 56;
+  const geo = new THREE.PlaneGeometry(w, d, segW, segD);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+
+  const cBase = new THREE.Color(0xb8a89a);
+  const cOchre = new THREE.Color(0xb3775e);
+  const cBasalt = new THREE.Color(0x6d656a);
+  const cSnow = new THREE.Color(0xeef3f8);
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const nx = x / (w * 0.5);
+    const nz = z / (d * 0.5);
+    const r = Math.sqrt(nx * nx * 0.92 + nz * nz * 1.55);
+
+    let h = 0;
+    if (r < 1.0) {
+      const mainCone = 76 * Math.pow(Math.max(0, 1.0 - Math.sqrt(nx * nx * 1.5 + nz * nz * 2.2)), 1.25);
+      const ridgeW = 46 * Math.exp(-((nx + 0.30) * (nx + 0.30) * 11.0 + (nz - 0.04) * (nz - 0.04) * 8.0));
+      const ridgeE = 38 * Math.exp(-((nx - 0.36) * (nx - 0.36) * 10.0 + (nz + 0.06) * (nz + 0.06) * 9.0));
+      const footE = 20 * Math.exp(-((nx - 0.62) * (nx - 0.62) * 14.0 + nz * nz * 10.0));
+      const footW = 18 * Math.exp(-((nx + 0.60) * (nx + 0.60) * 14.0 + nz * nz * 10.0));
+      h = Math.max(mainCone, ridgeW, ridgeE) + (mainCone * 0.25 + ridgeW * 0.35 + ridgeE * 0.35 + footE + footW) * 0.55;
+
+      const crag = ridgeNoise(nx * 6.5 + 1.2, nz * 6.5 - 0.8);
+      h += (crag - 0.45) * 14.0 * smoothstepJS(0.95, 0.22, r);
+      const edgeMask = smoothstepJS(1.0, 0.72, r);
+      h = Math.max(0, h * edgeMask);
+    }
+    pos.setY(i, h);
+
+    const band = Math.sin(h * 0.19 + nx * 3.5) * 0.5 + 0.5;
+    tmp.copy(cBase).lerp(cOchre, smoothstepJS(4, 34, h) * (0.45 + 0.45 * band));
+    tmp.lerp(cBasalt, smoothstepJS(30, 62, h) * 0.58);
+    const snowLine = 52 + Math.sin(nx * 24.0 + nz * 15.0) * 6.5;
+    tmp.lerp(cSnow, smoothstepJS(snowLine, snowLine + 14, h) * 0.75);
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.90,
+    metalness: 0.02,
+    flatShading: true,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(-10, 0, -520);
+  scene.add(mesh);
+}
+buildTunupa();
+
+// ======================== SCENERY: DISTANT ANDEAN CORDILLERA ========================
+function buildDistantRange() {
+  const segs = 160;
+  const rInner = 680, rOuter = 900;
+  const geo = new THREE.PlaneGeometry(1, 1, segs, 6);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cLow = new THREE.Color(0xa6b5c8);
+  const cHigh = new THREE.Color(0x8294ad);
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i) + 0.5;
+    const v = pos.getY(i) + 0.5;
+    const ang = u * Math.PI * 2;
+    const rad = THREE.MathUtils.lerp(rInner, rOuter, v);
+    const x = Math.cos(ang) * rad;
+    const z = Math.sin(ang) * rad;
+
+    const dTunupa = Math.abs(Math.atan2(Math.sin(ang + Math.PI / 2), Math.cos(ang + Math.PI / 2)));
+    const gapMask = smoothstepJS(0.32, 0.72, dTunupa) * (0.45 + 0.55 * Math.max(0, Math.sin(ang * 2.0 + 0.7)));
+    const ridgeProfile = Math.sin(v * Math.PI);
+    const peaks = (Math.sin(ang * 7.0) * 0.4 + Math.cos(ang * 13.0 + 1.4) * 0.35 + Math.sin(ang * 23.0) * 0.25) * 0.5 + 0.5;
+    const h = Math.max(0, ridgeProfile * gapMask * (8 + peaks * 28));
+
+    pos.setXYZ(i, x, h, z);
+    tmp.copy(cLow).lerp(cHigh, smoothstepJS(0, 26, h));
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.96,
+    metalness: 0.0,
+  });
+  scene.add(new THREE.Mesh(geo, mat));
+}
+buildDistantRange();
+
+// ======================== SCENERY: ISLA INCAHUASI + GIANT CACTI ========================
+function buildIncahuasi() {
+  const group = new THREE.Group();
+  const ix = 76, iz = -102;
+  group.position.set(ix, 0, iz);
+
+  const rx = 30, rz = 21;
+  const geo = new THREE.PlaneGeometry(rx * 2, rz * 2, 44, 34);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cShore = new THREE.Color(0xd5cbb8);
+  const cRock1 = new THREE.Color(0x8e6b4f);
+  const cRock2 = new THREE.Color(0x634a39);
+  const tmp = new THREE.Color();
+
+  function islandHeight(lx, lz) {
+    const nx = lx / rx;
+    const nz = lz / rz;
+    const r = Math.sqrt(nx * nx + nz * nz);
+    if (r >= 1.0) return 0;
+    const env = Math.pow(1.0 - r * r, 1.35);
+    const crags = Math.sin(lx * 0.24) * Math.cos(lz * 0.27) * 1.4 + Math.sin(lx * 0.55 - lz * 0.42) * 0.55;
+    const h = (11.5 * env + crags * env) * smoothstepJS(1.0, 0.78, r);
+    return Math.max(0, h);
+  }
+
+  for (let i = 0; i < pos.count; i++) {
+    const lx = pos.getX(i);
+    const lz = pos.getZ(i);
+    const h = islandHeight(lx, lz);
+    pos.setY(i, h);
+    tmp.copy(cShore).lerp(cRock1, smoothstepJS(0.15, 2.2, h));
+    tmp.lerp(cRock2, smoothstepJS(4.5, 11.0, h) * (0.5 + 0.5 * Math.sin(lx * 0.7 + lz * 0.5)));
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const islandMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.92,
+    metalness: 0.02,
+    flatShading: true,
+  }));
+  group.add(islandMesh);
+
+  const cactusMat = new THREE.MeshStandardMaterial({ color: 0x3f6b3e, roughness: 0.85, flatShading: true });
+  const trunkGeo = new THREE.CylinderGeometry(0.19, 0.26, 1.0, 7);
+  const armGeo = new THREE.CylinderGeometry(0.13, 0.16, 1.0, 6);
+
+  for (let i = 0; i < 30; i++) {
+    const ang = rand() * Math.PI * 2;
+    const dist = (0.12 + rand() * 0.65);
+    const lx = Math.cos(ang) * rx * dist;
+    const lz = Math.sin(ang) * rz * dist;
+    const y = islandHeight(lx, lz);
+    if (y < 1.2) continue;
+
+    const h = 1.9 + rand() * 3.1;
+    const cGrp = new THREE.Group();
+    cGrp.position.set(lx, y - 0.18, lz);
+    cGrp.rotation.y = rand() * Math.PI * 2;
+
+    const trunk = new THREE.Mesh(trunkGeo, cactusMat);
+    trunk.scale.set(1, h, 1);
+    trunk.position.y = h * 0.5;
+    cGrp.add(trunk);
+
+    const arms = 1 + Math.floor(rand() * 3);
+    for (let a = 0; a < arms; a++) {
+      const aH = h * (0.35 + rand() * 0.35);
+      const aLen = 0.65 + rand() * 0.95;
+      const side = (a * 2.1 + rand() * 0.8);
+      const elbow = new THREE.Group();
+      elbow.position.set(Math.cos(side) * 0.28, aH, Math.sin(side) * 0.28);
+      elbow.rotation.y = -side;
+
+      const horiz = new THREE.Mesh(armGeo, cactusMat);
+      horiz.scale.set(0.9, 0.42, 0.9);
+      horiz.rotation.z = -Math.PI * 0.45;
+      horiz.position.set(0.14, 0.05, 0);
+      elbow.add(horiz);
+
+      const vert = new THREE.Mesh(armGeo, cactusMat);
+      vert.scale.set(0.95, aLen, 0.95);
+      vert.position.set(0.32, aLen * 0.5 + 0.08, 0);
+      elbow.add(vert);
+      cGrp.add(elbow);
+    }
+    group.add(cGrp);
+  }
+  scene.add(group);
+}
+buildIncahuasi();
+
+// ======================== SCENERY: MONTÍCULOS DE SAL ========================
+function buildSaltMounds() {
+  const grp = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xf0f2f4, roughness: 0.88, flatShading: true });
+  const spots = [
+    [-46, -34, 1.4, 0.9],
+    [-41, -39, 1.2, 0.8],
+    [-52, -38, 1.5, 1.0],
+    [-48, -45, 1.15, 0.75],
+    [-38, -32, 1.05, 0.68],
+  ];
+  for (const [x, z, r, h] of spots) {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), mat);
+    m.position.set(x, h * 0.5, z);
+    m.rotation.y = rand() * Math.PI;
+    grp.add(m);
+  }
+  scene.add(grp);
+}
+buildSaltMounds();
+
+// ======================== DRIVABLE 4x4 (WHITE UYUNI LAND CRUISER) ========================
+function buildVehicle() {
+  const car = new THREE.Group();
+
+  const whiteBody = new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.32, metalness: 0.12 });
+  const darkTrim = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.7, metalness: 0.25 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x162436, roughness: 0.12, metalness: 0.8 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.9 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xbac4d0, roughness: 0.35, metalness: 0.75 });
+  const luggageMat = new THREE.MeshStandardMaterial({ color: 0xb58550, roughness: 0.82 });
+  const jerryMat = new THREE.MeshStandardMaterial({ color: 0xb8382c, roughness: 0.6 });
+
+  const headlightMat = new THREE.MeshStandardMaterial({
+    color: 0xfff8e0, emissive: 0xffe6a8, emissiveIntensity: 2.2, roughness: 0.2,
+  });
+  const taillightMat = new THREE.MeshStandardMaterial({
+    color: 0xff2b2b, emissive: 0xff1e1e, emissiveIntensity: 1.8, roughness: 0.25,
+  });
+
+  const bodyGrp = new THREE.Group();
+  car.add(bodyGrp);
+
+  const lower = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.74, 4.45), whiteBody);
+  lower.position.set(0, 0.88, 0);
+  bodyGrp.add(lower);
+
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.14, 1.35), whiteBody);
+  hood.position.set(0, 1.28, -1.42);
+  bodyGrp.add(hood);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.78, 2.55), whiteBody);
+  cabin.position.set(0, 1.62, 0.42);
+  bodyGrp.add(cabin);
+
+  const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.62, 0.12), glassMat);
+  windshield.position.set(0, 1.62, -0.84);
+  windshield.rotation.x = 0.24;
+  bodyGrp.add(windshield);
+
+  const sideWin = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.56, 2.24), glassMat);
+  sideWin.position.set(0, 1.64, 0.45);
+  bodyGrp.add(sideWin);
+
+  const rearWin = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.56, 0.1), glassMat);
+  rearWin.position.set(0, 1.64, 1.69);
+  bodyGrp.add(rearWin);
+
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.34, 0.12), darkTrim);
+  grille.position.set(0, 0.94, -2.23);
+  bodyGrp.add(grille);
+
+  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.22, 0.24), darkTrim);
+  bumperF.position.set(0, 0.56, -2.26);
+  bodyGrp.add(bumperF);
+
+  const bumperR = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.22, 0.22), darkTrim);
+  bumperR.position.set(0, 0.56, 2.24);
+  bodyGrp.add(bumperR);
+
+  const rack = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.08, 2.2), darkTrim);
+  rack.position.set(0, 2.06, 0.42);
+  bodyGrp.add(rack);
+
+  const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.24, 14), tireMat);
+  spare.position.set(-0.34, 2.22, 0.92);
+  bodyGrp.add(spare);
+
+  const bag = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.34, 0.85), luggageMat);
+  bag.position.set(0.28, 2.26, 0.15);
+  bodyGrp.add(bag);
+
+  const jerry = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.46), jerryMat);
+  jerry.position.set(-0.48, 2.26, -0.05);
+  bodyGrp.add(jerry);
+
+  for (const sx of [-0.68, 0.68]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.18, 0.08), headlightMat);
+    hl.position.set(sx, 0.96, -2.24);
+    bodyGrp.add(hl);
+
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 0.08), taillightMat);
+    tl.position.set(sx + Math.sign(sx) * 0.08, 0.95, 2.23);
+    bodyGrp.add(tl);
+  }
+
+  const glowCanvas = document.createElement("canvas");
+  glowCanvas.width = 128; glowCanvas.height = 128;
+  const gctx = glowCanvas.getContext("2d");
+  const grad = gctx.createRadialGradient(64, 110, 4, 64, 58, 62);
+  grad.addColorStop(0, "rgba(255, 238, 195, 0.65)");
+  grad.addColorStop(0.45, "rgba(255, 224, 165, 0.22)");
+  grad.addColorStop(1, "rgba(255, 215, 150, 0.0)");
+  gctx.fillStyle = grad;
+  gctx.fillRect(0, 0, 128, 128);
+  const glowTex = new THREE.CanvasTexture(glowCanvas);
+  const beamMat = new THREE.MeshBasicMaterial({
+    map: glowTex,
+    transparent: true,
+    opacity: 0.75,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const beamPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 13.5), beamMat);
+  beamPlane.rotation.x = -Math.PI / 2;
+  beamPlane.position.set(0, 0.03, -8.4);
+  beamPlane.userData.ignorePhotoBounds = true;
+  car.add(beamPlane);
+
+  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 16);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const rimGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.32, 12);
+  rimGeo.rotateZ(Math.PI / 2);
+
+  const wheels = [];
+  const wheelPositions = [
+    [-0.94, 0.42, -1.35],
+    [0.94, 0.42, -1.35],
+    [-0.94, 0.42, 1.32],
+    [0.94, 0.42, 1.32],
+  ];
+  for (const [wx, wy, wz] of wheelPositions) {
+    const pivot = new THREE.Group();
+    pivot.position.set(wx, wy, wz);
+    const spin = new THREE.Group();
+    spin.add(new THREE.Mesh(wheelGeo, tireMat));
+    spin.add(new THREE.Mesh(rimGeo, rimMat));
+    pivot.add(spin);
+    car.add(pivot);
+    wheels.push({ pivot, spin, isFront: wz < 0 });
+  }
+
+  scene.add(car);
+  return { car, bodyGrp, wheels, headlightMat, taillightMat, beamMat };
+}
+
+const vehicle = buildVehicle();
+const carState = {
+  x: -8,
+  z: 8,
+  yaw: -0.35,
+  speed: 0,
+  steer: 0,
+  lastTrackX: -8,
+  lastTrackZ: 8,
+  lastRippleT: 0,
+};
+vehicle.car.position.set(carState.x, 0, carState.z);
+vehicle.car.rotation.y = carState.yaw;
+
+// ======================== EASTER EGG: FORCED-PERSPECTIVE TOY DINO + TINY TOURIST ========================
+function buildDinoAndTourist() {
+  const dino = new THREE.Group();
+  const green = new THREE.MeshStandardMaterial({ color: 0x36b957, roughness: 0.38, emissive: 0x0c3516 });
+  const darkGreen = new THREE.MeshStandardMaterial({ color: 0x238b40, roughness: 0.42, emissive: 0x082610 });
+  const belly = new THREE.MeshStandardMaterial({ color: 0xf0dfa5, roughness: 0.45, emissive: 0x3c3218 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, emissive: 0x555555 });
+  const black = new THREE.MeshStandardMaterial({ color: 0x111518, roughness: 0.25 });
+  const mouth = new THREE.MeshStandardMaterial({ color: 0x762b32, roughness: 0.6, emissive: 0x301015 });
+  const sphere = new THREE.SphereGeometry(1, 16, 12);
+
+  function ell(parent, mat, x, y, z, sx, sy, sz, rx = 0) {
+    const m = new THREE.Mesh(sphere, mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.rotation.x = rx;
+    parent.add(m);
+    return m;
+  }
+  function limb(parent, mat, a, b, r1, r2) {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+    const dir = B.clone().sub(A);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, dir.length(), 12), mat);
+    m.position.copy(A).add(B).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    parent.add(m);
+    return m;
+  }
+
+  // Toy T-Rex facing local +Z: upright body balanced on two strong legs.
+  ell(dino, green, 0, 0.43, -0.025, 0.165, 0.20, 0.17, -0.15);
+  ell(dino, green, 0, 0.56, 0.015, 0.155, 0.235, 0.145, 0.22);
+  ell(dino, belly, 0, 0.51, 0.105, 0.112, 0.205, 0.075, 0.22);
+  limb(dino, green, [0, 0.66, 0.045], [0, 0.82, 0.13], 0.125, 0.105);
+  ell(dino, belly, 0, 0.73, 0.125, 0.085, 0.13, 0.065, 0.40);
+
+  for (const side of [-1, 1]) {
+    const x = side * 0.125;
+    const step = side < 0 ? 0.055 : -0.055;
+    ell(dino, green, x, 0.36, step * 0.3 - 0.015, 0.105, 0.175, 0.125, -0.25);
+    limb(dino, green, [x, 0.29, step * 0.3 + 0.035], [x, 0.055, step], 0.073, 0.047);
+    ell(dino, green, x, 0.035, step + 0.055, 0.078, 0.035, 0.125);
+    for (let t = -1; t <= 1; t++) {
+      ell(dino, darkGreen, x + t * 0.043, 0.025, step + 0.135 - Math.abs(t) * 0.015, 0.028, 0.025, 0.045);
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.035, 6), white);
+      claw.rotation.x = Math.PI / 2;
+      claw.position.set(x + t * 0.043, 0.022, step + 0.178 - Math.abs(t) * 0.015);
+      dino.add(claw);
+    }
+  }
+
+  // Thick curved tail, counterbalancing the upright body.
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.46, -0.10),
+    new THREE.Vector3(0, 0.39, -0.29),
+    new THREE.Vector3(0, 0.32, -0.46),
+    new THREE.Vector3(0, 0.31, -0.61),
+    new THREE.Vector3(0, 0.37, -0.75),
+  ]);
+  const tailSegments = 14;
+  for (let i = 0; i < tailSegments; i++) {
+    const t0 = i / tailSegments, t1 = (i + 1) / tailSegments;
+    const a = tailCurve.getPoint(t0), b = tailCurve.getPoint(t1);
+    const r0 = THREE.MathUtils.lerp(0.125, 0.008, t0);
+    const r1 = THREE.MathUtils.lerp(0.125, 0.008, t1);
+    limb(dino, green, a.toArray(), b.toArray(), r0, r1);
+    ell(dino, green, b.x, b.y, b.z, r1, r1, r1);
+  }
+
+  // Back ridges.
+  for (let i = 0; i < 7; i++) {
+    const t = i / 6;
+    const p = i < 3
+      ? new THREE.Vector3(0, 0.75 - i * 0.14, 0.005 - i * 0.055)
+      : tailCurve.getPoint((i - 3) / 5).add(new THREE.Vector3(0, 0.12 - (i - 3) * 0.025, 0));
+    if (i === 3) p.set(0, 0.55, -0.18);
+    const size = 0.045 - t * 0.018;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(size, size * 1.7, 4), darkGreen);
+    spike.position.copy(p);
+    spike.rotation.x = -1.0;
+    dino.add(spike);
+  }
+
+  const head = new THREE.Group();
+  head.position.set(0, 0.85, 0.14);
+  dino.add(head);
+  ell(head, green, 0, 0.015, 0.015, 0.145, 0.135, 0.165);
+  ell(head, green, 0, 0.005, 0.175, 0.122, 0.078, 0.175);
+  ell(head, mouth, 0, -0.065, 0.15, 0.108, 0.045, 0.16);
+
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -0.055, 0.005);
+  head.add(jaw);
+  ell(jaw, darkGreen, 0, -0.035, 0.145, 0.112, 0.042, 0.175);
+  ell(jaw, mouth, 0, -0.002, 0.145, 0.094, 0.012, 0.14);
+
+  for (const side of [-1, 1]) {
+    ell(head, white, side * 0.126, 0.055, 0.065, 0.030, 0.047, 0.043);
+    ell(head, black, side * 0.153, 0.055, 0.078, 0.012, 0.027, 0.023);
+    ell(head, white, side * 0.163, 0.065, 0.085, 0.005, 0.009, 0.008);
+    ell(head, darkGreen, side * 0.115, 0.105, 0.060, 0.047, 0.027, 0.065, -0.12);
+    ell(head, black, side * 0.065, 0.038, 0.326, 0.015, 0.012, 0.012);
+    for (let i = 0; i < 5; i++) {
+      const z = 0.065 + i * 0.052;
+      const upper = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.052, 6), white);
+      upper.rotation.x = Math.PI;
+      upper.position.set(side * (0.108 - i * 0.006), -0.075, z);
+      head.add(upper);
+      const lower = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.039, 6), white);
+      lower.position.set(side * (0.098 - i * 0.005), 0.017, z);
+      jaw.add(lower);
+    }
+  }
+
+  const normalArms = new THREE.Group();
+  const palmArms = new THREE.Group();
+  dino.add(normalArms, palmArms);
+  for (const side of [-1, 1]) {
+    limb(normalArms, green, [side * 0.11, 0.65, 0.10], [side * 0.15, 0.56, 0.15], 0.041, 0.032);
+    limb(normalArms, green, [side * 0.15, 0.56, 0.15], [side * 0.17, 0.57, 0.235], 0.032, 0.025);
+    for (let t = 0; t < 2; t++) {
+      limb(normalArms, belly, [side * 0.17, 0.57, 0.23], [side * 0.17 + (t ? 0.018 : -0.018), 0.545, 0.27], 0.012, 0.005);
+    }
+  }
+  // Extended supporting arm, visible on the side facing the camera.
+  limb(palmArms, green, [-0.135, 0.65, 0.07], [-0.13, 0.51, 0.30], 0.045, 0.035);
+  limb(palmArms, green, [-0.13, 0.51, 0.30], [-0.02, 0.49, 0.57], 0.035, 0.027);
+  ell(palmArms, green, -0.01, 0.485, 0.61, 0.085, 0.022, 0.125);
+  for (let t = -1; t <= 1; t++) {
+    ell(palmArms, belly, -0.01 + t * 0.043, 0.485, 0.71, 0.022, 0.016, 0.060);
+  }
+  limb(palmArms, green, [0.135, 0.65, 0.07], [0.18, 0.56, 0.13], 0.041, 0.032);
+  limb(palmArms, green, [0.18, 0.56, 0.13], [0.17, 0.57, 0.235], 0.032, 0.025);
+  palmArms.visible = false;
+
+  const mouthAnchor = new THREE.Object3D();
+  mouthAnchor.position.set(0, -0.085, 0.355);
+  head.add(mouthAnchor);
+  const palmAnchor = new THREE.Object3D();
+  palmAnchor.position.set(-0.01, 0.507, 0.62);
+  dino.add(palmAnchor);
+
+  dino.visible = false;
+  scene.add(dino);
+
+  const tourist = new THREE.Group();
+  const jacketMat = new THREE.MeshStandardMaterial({ color: 0xf04b38, roughness: 0.7, emissive: 0x5b160e });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x263b65, roughness: 0.85, emissive: 0x0b142b });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0ac88, roughness: 0.7, emissive: 0x352316 });
+  const hatMat = new THREE.MeshStandardMaterial({ color: 0xffe08a, roughness: 0.7, emissive: 0x3c3010 });
+
+  const legL = new THREE.Group(), legR = new THREE.Group();
+  legL.position.set(-0.14, 0.79, 0);
+  legR.position.set(0.14, 0.79, 0);
+  for (const leg of [legL, legR]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.73, 0.20), pantsMat);
+    m.position.y = -0.36;
+    leg.add(m);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.12, 0.32), black);
+    shoe.position.set(0, -0.73, 0.05);
+    leg.add(shoe);
+    tourist.add(leg);
+  }
+  ell(tourist, jacketMat, 0, 1.07, 0, 0.27, 0.36, 0.17);
+  ell(tourist, skinMat, 0, 1.56, 0, 0.17, 0.19, 0.16);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.045, 12), hatMat);
+  hat.position.y = 1.71;
+  tourist.add(hat);
+  ell(tourist, hatMat, 0, 1.77, 0, 0.17, 0.12, 0.16);
+
+  const armL = new THREE.Group(), armR = new THREE.Group();
+  armL.position.set(-0.28, 1.31, 0);
+  armR.position.set(0.28, 1.31, 0);
+  for (const arm of [armL, armR]) {
+    limb(arm, jacketMat, [0, 0, 0], [0, -0.40, 0], 0.075, 0.065);
+    ell(arm, skinMat, 0, -0.46, 0, 0.075, 0.085, 0.075);
+    tourist.add(arm);
+  }
+  tourist.visible = false;
+  scene.add(tourist);
+  return { dino, tourist, head, jaw, normalArms, palmArms, mouthAnchor, palmAnchor, legL, legR, armL, armR };
+}
+
+const easterEgg = buildDinoAndTourist();
+
+// ======================== APP STATE & CONTROLS ========================
+let simTime = 0;
+let surfaceMode = "mirror";
+let targetWetness = 1.0;
+let currentWetness = 1.0;
+
+let skyMode = "night";
+let skyTime = SKY_PRESETS.night.t;
+let targetSkyTime = SKY_PRESETS.night.t;
+let autoSky = false;
+
+let camMode = "tour";
+let tourAngle = 0;
+
+const keys = { w: false, s: false, a: false, d: false };
+const joyInput = { x: 0, y: 0 };
+
+const panel = document.getElementById("panel");
+const btnTogglePanel = document.getElementById("btn-toggle-panel");
+const btnHideUI = document.getElementById("btn-hide-ui");
+const chkAutoSky = document.getElementById("chk-auto-sky");
+const statusMain = document.getElementById("status-main");
+const statusSub = document.getElementById("status-sub");
+const panelHint = document.getElementById("panel-hint");
+const joyWrap = document.getElementById("joystick-wrap");
+const joyKnob = document.getElementById("joystick-knob");
+
+function setPanelOpen(open) {
+  panel.classList.toggle("hidden", !open);
+  document.body.classList.toggle("panel-open", open);
+  btnTogglePanel.setAttribute("aria-expanded", String(open));
+  btnTogglePanel.textContent = open ? "Cerrar" : "Controles";
+}
+setPanelOpen(!isMobile);
+
+btnTogglePanel.addEventListener("click", () => {
+  setPanelOpen(panel.classList.contains("hidden"));
+});
+
+btnHideUI.addEventListener("click", () => {
+  const hidden = document.body.classList.toggle("ui-hidden");
+  btnHideUI.textContent = hidden ? "Mostrar UI" : "Ocultar UI";
+});
+
+function updateStatusUI() {
+  const surfLabel = surfaceMode === "mirror" ? "Modo Espejo" : "Modo Seco (Sal)";
+  const skyLabel = autoSky ? "Ciclo automático" : SKY_PRESETS[skyMode].label;
+  statusMain.textContent = surfLabel + " · " + skyLabel;
+
+  if (camMode === "tour") {
+    statusSub.textContent = surfaceMode === "mirror"
+      ? "Recorrido automático · Toca el agua para crear ondas"
+      : "Recorrido automático · El 4x4 deja huellas en la sal";
+  } else if (camMode === "free") {
+    statusSub.textContent = surfaceMode === "mirror"
+      ? "Vista libre · Arrastra para orbitar · Toca el agua para ondas"
+      : "Vista libre · Arrastra para orbitar · Toca la sal para pisadas";
+  } else if (camMode === "drive") {
+    statusSub.textContent = "Conduciendo 4x4 · Usa WASD, flechas o el joystick";
+  } else if (camMode === "dino") {
+    statusSub.textContent = "Foto perspectiva forzada · Cámara fija";
+  }
+
+  panelHint.innerHTML = camMode === "dino"
+    ? "Truco clásico de Uyuni: un <b>dino de juguete</b> cerca de la cámara parece gigante junto al turista y el 4x4. La cámara queda fija para conservar la ilusión. Elige otra pose abajo."
+    : surfaceMode === "mirror"
+      ? "Toca el agua para crear ondas. En <b>Conducir 4x4</b> usa WASD, flechas o el joystick táctil."
+      : "En modo seco el 4x4 deja <b>huellas de llantas</b> y al tocar la sal dejas <b>pisadas</b> persistentes.";
+}
+
+function setSurface(mode, instant = false) {
+  surfaceMode = mode === "dry" ? "dry" : "mirror";
+  targetWetness = surfaceMode === "mirror" ? 1.0 : 0.0;
+  if (instant) currentWetness = targetWetness;
+  document.querySelectorAll("[data-surface]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.surface === surfaceMode);
+  });
+  updateStatusUI();
+}
+
+function setSky(mode, instant = false) {
+  if (!SKY_PRESETS[mode]) return;
+  skyMode = mode;
+  autoSky = false;
+  chkAutoSky.checked = false;
+  targetSkyTime = SKY_PRESETS[mode].t;
+  if (instant) skyTime = targetSkyTime;
+  document.querySelectorAll("[data-sky]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.sky === skyMode);
+  });
+  updateStatusUI();
+}
+
+const photoBar = document.getElementById("photo-bar");
+const photoPoses = {
+  eat: { label: "A punto de comérselo", text: "📸 El T-Rex está a punto de comerse al turista" },
+  palm: { label: "En la palma", text: "📸 El turista está parado en la palma del T-Rex" },
+  run: { label: "¡Corre!", text: "📸 El turista huye del T-Rex hacia el 4x4" },
+};
+let photoPose = "eat";
+let photoSavedPanel = null;
+let photoWidth = 0, photoHeight = 0;
+const photoCamera = {
+  position: new THREE.Vector3(),
+  target: new THREE.Vector3(),
+  fov: 52,
+};
+
+function photoProject(point) {
+  const p = point.clone().project(camera);
+  return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
+}
+
+function photoBounds(obj) {
+  obj.updateMatrixWorld(true);
+  const b = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+  const v = new THREE.Vector3();
+  function visit(o) {
+    if ((!o.visible && o !== obj) || o.userData.ignorePhotoBounds) return;
+    if (o.isMesh) {
+      const attr = o.geometry.attributes.position;
+      for (let i = 0; i < attr.count; i++) {
+        v.fromBufferAttribute(attr, i).applyMatrix4(o.matrixWorld).project(camera);
+        const x = (v.x + 1) / 2, y = (1 - v.y) / 2;
+        if (x < b.left) b.left = x;
+        if (x > b.right) b.right = x;
+        if (y < b.top) b.top = y;
+        if (y > b.bottom) b.bottom = y;
+      }
+    }
+    for (const child of o.children) visit(child);
+  }
+  visit(obj);
+  return b;
+}
+
+function clearPhotoOrbitInertia() {
+  const damping = controls.enableDamping;
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = damping;
+}
+
+function applyPhotoCamera() {
+  if (photoWidth && (photoWidth !== window.innerWidth || photoHeight !== window.innerHeight)) {
+    layoutDinoShot();
+    return;
+  }
+  camera.position.copy(photoCamera.position);
+  camera.up.set(0, 1, 0);
+  camera.fov = photoCamera.fov;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  camera.lookAt(photoCamera.target);
+  controls.target.copy(photoCamera.target);
+  camera.updateMatrixWorld(true);
+}
+
+function layoutDinoShot() {
+  if (camMode !== "dino") return;
+  photoWidth = window.innerWidth;
+  photoHeight = window.innerHeight;
+  const e = easterEgg;
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  const p = THREE.MathUtils.clamp((1.45 - aspect) / (1.45 - 0.46), 0, 1);
+  const mix = THREE.MathUtils.lerp;
+
+  e.normalArms.visible = photoPose !== "palm";
+  e.palmArms.visible = photoPose === "palm";
+  e.jaw.rotation.x = photoPose === "eat" ? 0.48 : photoPose === "run" ? 0.34 : 0.16;
+  e.head.rotation.x = photoPose === "eat" ? 0.10 : photoPose === "run" ? -0.06 : -0.22;
+  e.dino.rotation.set(0, THREE.MathUtils.degToRad(photoPose === "palm" ? mix(82, 70, p) : mix(80, 58, p)), 0);
+
+  // Tourist runs to the right, or stands on the extended palm.
+  e.tourist.rotation.set(0, Math.PI / 2, 0);
+  if (photoPose === "palm") {
+    e.tourist.rotation.y = 0.45;
+    e.legL.rotation.x = 0;
+    e.legR.rotation.x = 0;
+    e.armL.rotation.set(0, 0, -2.55);
+    e.armR.rotation.set(0, 0, 2.55);
+  } else {
+    e.legL.rotation.x = -0.65;
+    e.legR.rotation.x = 0.65;
+    e.armL.rotation.set(0.85, 0, -0.15);
+    e.armR.rotation.set(-1.65, 0, 0.15);
+  }
+  e.tourist.position.y = 0;
+  e.tourist.updateMatrixWorld(true);
+  let footBox = new THREE.Box3().setFromObject(e.tourist);
+  const touristLift = -footBox.min.y;
+
+  const anchor = photoPose === "palm" ? e.palmAnchor : e.mouthAnchor;
+  const touristAlign = photoPose === "palm" ? 0 : 0.95;
+  const touristDepth = mix(23, 21, p);
+  const C = 0.38;
+  const fov = mix(50, 72, p);
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+
+  e.dino.scale.setScalar(0.5);
+  e.dino.position.set(0, 0, 0);
+  e.dino.updateMatrixWorld(true);
+  const localAnchor = e.dino.worldToLocal(anchor.getWorldPosition(new THREE.Vector3()));
+
+  // Choose a composition that fits the entire dinosaur, including tail and feet.
+  const left = mix(0.055, 0.025, p);
+  const bottom = mix(0.85, 0.82, p);
+  const maxWidth = photoPose === "palm" ? mix(0.55, 0.66, p) : mix(0.52, 0.65, p);
+  const maxHeight = mix(0.59, 0.43, p);
+
+  let depth = 1.8;
+  let x = -0.35;
+  let pitch = 0;
+
+  function setCam() {
+    photoCamera.position.set(0, C, 8);
+    photoCamera.target.set(0, C + Math.tan(pitch) * 30, -22);
+    photoCamera.fov = fov;
+    applyPhotoCamera();
+  }
+
+  // Initial horizon: estimate where the alignment feature will appear.
+  const relativeFeature = localAnchor.y / 1.0;
+  let horizon = bottom - Math.min(maxHeight, maxWidth * aspect / 1.25) * relativeFeature;
+  pitch = -Math.atan((1 - 2 * horizon) * tanHalf);
+
+  for (let i = 0; i < 18; i++) {
+    setCam();
+    // Feature world height follows the ray toward the distant tourist.
+    const approxWorldY = C + (depth / touristDepth) * (touristAlign - C);
+    const scale = Math.max(0.1, approxWorldY / localAnchor.y);
+    e.dino.scale.setScalar(scale);
+    e.dino.position.set(x, 0, 8 - depth);
+
+    const b = photoBounds(e.dino);
+    const w = b.right - b.left, h = b.bottom - b.top;
+    const ratio = Math.min(maxWidth / w, maxHeight / h);
+    const worldW = 2 * depth * tanHalf * aspect;
+
+    const pitchError = b.bottom - bottom;
+    pitch -= pitchError * 2 * tanHalf * 0.85;
+
+    x += (left - b.left) * worldW * 0.9;
+    depth = THREE.MathUtils.clamp(depth / Math.pow(ratio, 0.85), 0.5, 8);
+  }
+  setCam();
+
+  // Refine the vertical relationship using the actual feature depth.
+  for (let i = 0; i < 3; i++) {
+    e.dino.updateMatrixWorld(true);
+    const f = anchor.getWorldPosition(new THREE.Vector3());
+    const fd = 8 - f.z;
+    const desiredY = C + (fd / touristDepth) * (touristAlign - C);
+    e.dino.scale.multiplyScalar(desiredY / f.y);
+  }
+
+  // Final screen fit: preserve the aspect-specific margins.
+  {
+    const b = photoBounds(e.dino);
+    x = e.dino.position.x + (left - b.left) * 2 * depth * tanHalf * aspect;
+    e.dino.position.x = x;
+    const b2 = photoBounds(e.dino);
+    pitch -= (b2.bottom - bottom) * 2 * tanHalf;
+    setCam();
+  }
+
+  function placeOnPhoto(obj, screenX, objDepth, yOffset = 0) {
+    let lo = -300, hi = 300;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      const projected = photoProject(new THREE.Vector3(mid, touristAlign, 8 - objDepth));
+      if (projected.x < screenX) lo = mid; else hi = mid;
+    }
+    obj.position.set((lo + hi) / 2, yOffset, 8 - objDepth);
+    obj.updateMatrixWorld(true);
+  }
+
+  e.dino.updateMatrixWorld(true);
+  const anchorScreen = photoProject(anchor.getWorldPosition(new THREE.Vector3()));
+
+  placeOnPhoto(e.tourist, anchorScreen.x, touristDepth, touristLift);
+  const tb = photoBounds(e.tourist);
+  const touristHalf = (tb.right - tb.left) / 2;
+  let touristX;
+  if (photoPose === "palm") {
+    touristX = anchorScreen.x;
+  } else if (photoPose === "eat") {
+    touristX = anchorScreen.x + touristHalf + mix(0.012, 0.018, p);
+  } else {
+    touristX = anchorScreen.x + touristHalf + mix(0.075, 0.045, p);
+  }
+  const rightLimit = 0.95;
+  touristX = Math.min(touristX, rightLimit - touristHalf);
+  placeOnPhoto(e.tourist, touristX, touristDepth, touristLift);
+
+  // Fit the 4x4 into the remaining space, moving it farther back on narrow screens.
+  let carDepth = mix(34, 32, p);
+  vehicle.car.rotation.set(0, Math.PI - mix(0.95, 0.45, p), 0);
+  const finalTourist = photoBounds(e.tourist);
+  const gap = mix(0.05, 0.025, p);
+  for (let i = 0; i < 16; i++) {
+    placeOnPhoto(vehicle.car, 0.8, carDepth);
+    const cb = photoBounds(vehicle.car);
+    const width = cb.right - cb.left;
+    if (finalTourist.right + gap + width <= 0.96) break;
+    carDepth *= 1.12;
+  }
+  placeOnPhoto(vehicle.car, 0.8, carDepth);
+  const cb = photoBounds(vehicle.car);
+  const carHalf = (cb.right - cb.left) / 2;
+  const carX = Math.min(
+    0.96 - carHalf,
+    Math.max(mix(0.75, 0.86, p), finalTourist.right + gap + carHalf)
+  );
+  placeOnPhoto(vehicle.car, carX, carDepth);
+  vehicle.car.updateMatrixWorld(true);
+
+  carState.x = vehicle.car.position.x;
+  carState.z = vehicle.car.position.z;
+  carState.yaw = vehicle.car.rotation.y;
+  carState.speed = 0;
+  carState.steer = 0;
+  carState.lastTrackX = carState.x;
+  carState.lastTrackZ = carState.z;
+  vehicle.bodyGrp.position.y = 0;
+
+  document.getElementById("photo-caption").textContent = photoPoses[photoPose].text;
+  document.querySelectorAll("[data-photo-pose]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.photoPose === photoPose);
+    btn.setAttribute("aria-pressed", String(btn.dataset.photoPose === photoPose));
+  });
+}
+
+function setupDinoShot() {
+  easterEgg.dino.visible = true;
+  easterEgg.tourist.visible = true;
+  controls.enabled = false;
+  controls.enableRotate = false;
+  controls.enableZoom = false;
+  controls.enablePan = false;
+  layoutDinoShot();
+}
+
+function setPhotoPose(pose) {
+  if (!photoPoses[pose]) return;
+  photoPose = pose;
+  if (camMode === "dino") {
+    layoutDinoShot();
+    updateStatusUI();
+  }
+}
+
+function setCameraMode(mode) {
+  if (!["tour", "free", "drive", "dino"].includes(mode)) return;
+  const previous = camMode;
+  if (mode === "dino" && previous !== "dino") {
+    clearPhotoOrbitInertia();
+    photoSavedPanel = !panel.classList.contains("hidden");
+    setPanelOpen(false);
+    for (const k of Object.keys(keys)) keys[k] = false;
+    joyInput.x = 0;
+    joyInput.y = 0;
+    joyKnob.style.transform = "translate(0px, 0px)";
+  }
+  if (previous === "dino" && mode !== "dino") {
+    clearPhotoOrbitInertia();
+    camera.fov = 52;
+    camera.updateProjectionMatrix();
+    controls.enabled = true;
+    controls.enableRotate = true;
+    controls.enableZoom = true;
+    controls.enablePan = true;
+    // Return to a normal elevated viewpoint after the close-up photo.
+    camera.position.set(carState.x - 10, 4.0, carState.z + 16);
+    controls.target.set(carState.x, 1.8, carState.z - 4);
+    camera.lookAt(controls.target);
+    controls.update();
+    if (photoSavedPanel !== null) setPanelOpen(photoSavedPanel);
+    photoSavedPanel = null;
+  }
+
+  camMode = mode;
+  document.body.classList.toggle("photo-mode", camMode === "dino");
+  document.querySelectorAll("[data-cam]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.cam === camMode);
+  });
+  joyWrap.classList.toggle("visible", camMode === "drive");
+
+  if (camMode === "dino") {
+    setupDinoShot();
+  } else {
+    easterEgg.dino.visible = false;
+    easterEgg.tourist.visible = false;
+    if (camMode === "free" && previous !== "dino") {
+      controls.target.set(carState.x * 0.4, 2.0, carState.z - 12);
+    }
+  }
+  updateStatusUI();
+}
+
+document.querySelectorAll("[data-surface]").forEach((b) => {
+  b.addEventListener("click", () => setSurface(b.dataset.surface));
+});
+document.querySelectorAll("[data-sky]").forEach((b) => {
+  b.addEventListener("click", () => setSky(b.dataset.sky));
+});
+document.querySelectorAll("[data-cam]").forEach((b) => {
+  b.addEventListener("click", () => setCameraMode(b.dataset.cam));
+});
+chkAutoSky.addEventListener("change", () => {
+  autoSky = chkAutoSky.checked;
+  updateStatusUI();
+});
+document.getElementById("btn-ripple").addEventListener("click", () => {
+  addRipple(carState.x + (Math.random() - 0.5) * 8, carState.z + (Math.random() - 0.5) * 8, 1.35);
+});
+document.getElementById("btn-clear-tracks").addEventListener("click", clearTracks);
+
+window.addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (camMode === "dino") return;
+  if (k === "w" || k === "arrowup") { keys.w = true; if (camMode === "tour") setCameraMode("drive"); }
+  if (k === "s" || k === "arrowdown") { keys.s = true; if (camMode === "tour") setCameraMode("drive"); }
+  if (k === "a" || k === "arrowleft") { keys.a = true; if (camMode === "tour") setCameraMode("drive"); }
+  if (k === "d" || k === "arrowright") { keys.d = true; if (camMode === "tour") setCameraMode("drive"); }
+});
+window.addEventListener("keyup", (e) => {
+  const k = e.key.toLowerCase();
+  if (k === "w" || k === "arrowup") keys.w = false;
+  if (k === "s" || k === "arrowdown") keys.s = false;
+  if (k === "a" || k === "arrowleft") keys.a = false;
+  if (k === "d" || k === "arrowright") keys.d = false;
+});
+
+let joyPointerId = null;
+function updateJoy(clientX, clientY) {
+  const rect = joyWrap.getBoundingClientRect();
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.5;
+  const maxR = rect.width * 0.36;
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const d = Math.hypot(dx, dy);
+  if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+  joyKnob.style.transform = "translate(" + dx + "px, " + dy + "px)";
+  joyInput.x = dx / maxR;
+  joyInput.y = -dy / maxR;
+}
+joyWrap.addEventListener("pointerdown", (e) => {
+  joyPointerId = e.pointerId;
+  joyWrap.setPointerCapture(e.pointerId);
+  updateJoy(e.clientX, e.clientY);
+});
+joyWrap.addEventListener("pointermove", (e) => {
+  if (e.pointerId !== joyPointerId) return;
+  updateJoy(e.clientX, e.clientY);
+});
+function endJoy(e) {
+  if (e.pointerId !== joyPointerId) return;
+  joyPointerId = null;
+  joyInput.x = 0; joyInput.y = 0;
+  joyKnob.style.transform = "translate(0px, 0px)";
+}
+joyWrap.addEventListener("pointerup", endJoy);
+joyWrap.addEventListener("pointercancel", endJoy);
+
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let downX = 0, downY = 0;
+
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  downX = e.clientX; downY = e.clientY;
+});
+renderer.domElement.addEventListener("pointerup", (e) => {
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 10) return;
+  pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+  const hit = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(groundPlane, hit) && hit.length() < 300) {
+    if (surfaceMode === "mirror") {
+      addRipple(hit.x, hit.z, 1.35);
+    } else {
+      const ang = Math.atan2(hit.x - camera.position.x, hit.z - camera.position.z);
+      for (let s = 0; s < 3; s++) {
+        stampFootprint(hit.x + Math.sin(ang) * s * 0.55, hit.z + Math.cos(ang) * s * 0.55, ang);
+      }
+    }
+  }
+});
+
+// ======================== SIMULATION STEP ========================
+const _fwd = new THREE.Vector3();
+const _up = new THREE.Vector3();
+const _look = new THREE.Vector3();
+
+function updateVehicle(dt) {
+  if (camMode === "tour") {
+    tourAngle += dt * 0.14;
+    const prevX = carState.x, prevZ = carState.z;
+    carState.x = Math.sin(tourAngle) * 28 - 4;
+    carState.z = Math.cos(tourAngle * 0.7) * 22 - 8;
+    const dx = carState.x - prevX, dz = carState.z - prevZ;
+    if (Math.hypot(dx, dz) > 0.0001) {
+      carState.yaw = Math.atan2(-dx, -dz);
+      carState.speed = Math.hypot(dx, dz) / Math.max(dt, 0.001);
+    }
+    carState.steer = 0.08 * Math.cos(tourAngle);
+  } else if (camMode === "drive") {
+    const accelInput = (keys.w ? 1 : 0) - (keys.s ? 1 : 0) + joyInput.y;
+    const steerInput = (keys.a ? 1 : 0) - (keys.d ? 1 : 0) - joyInput.x;
+    const targetSpeed = THREE.MathUtils.clamp(accelInput, -1, 1) * 14.5;
+    carState.speed = THREE.MathUtils.lerp(carState.speed, targetSpeed, Math.min(1, dt * 4.0));
+    carState.steer = THREE.MathUtils.lerp(carState.steer, THREE.MathUtils.clamp(steerInput, -1, 1) * 0.5, Math.min(1, dt * 7.0));
+
+    if (Math.abs(carState.speed) > 0.15) {
+      const dirSign = carState.speed >= 0 ? 1 : -1;
+      carState.yaw += carState.steer * dt * 2.1 * dirSign * Math.min(1, Math.abs(carState.speed) / 4.0);
+    }
+    carState.x -= Math.sin(carState.yaw) * carState.speed * dt;
+    carState.z -= Math.cos(carState.yaw) * carState.speed * dt;
+
+    const rArena = Math.hypot(carState.x, carState.z);
+    if (rArena > 118) {
+      carState.x *= 118 / rArena;
+      carState.z *= 118 / rArena;
+    }
+    const dxI = carState.x - 76, dzI = carState.z + 102;
+    const dI = Math.hypot(dxI, dzI);
+    if (dI < 34) {
+      carState.x = 76 + (dxI / dI) * 34;
+      carState.z = -102 + (dzI / dI) * 34;
+    }
+  } else {
+    carState.speed = THREE.MathUtils.lerp(carState.speed, 0, Math.min(1, dt * 5));
+  }
+
+  vehicle.car.position.set(carState.x, 0, carState.z);
+  vehicle.car.rotation.y = carState.yaw;
+
+  const moving = Math.abs(carState.speed) > 0.2;
+  vehicle.bodyGrp.position.y = moving ? Math.sin(simTime * 11.0) * 0.015 : 0;
+  for (const w of vehicle.wheels) {
+    if (w.isFront) w.pivot.rotation.y = carState.steer;
+    w.spin.rotation.x -= carState.speed * dt / 0.42;
+  }
+
+  const lampBoost = THREE.MathUtils.clamp(skyState.nightFactor * 1.1 + skyState.sunsetFactor * 0.65, 0.08, 1.2);
+  vehicle.headlightMat.emissiveIntensity = 0.5 + lampBoost * 2.4;
+  vehicle.taillightMat.emissiveIntensity = 0.4 + lampBoost * 1.8;
+  vehicle.beamMat.opacity = THREE.MathUtils.clamp((skyState.nightFactor * 0.85 + skyState.sunsetFactor * 0.35), 0.0, 0.85);
+
+  const movedDist = Math.hypot(carState.x - carState.lastTrackX, carState.z - carState.lastTrackZ);
+  if (movedDist > 0.42) {
+    if (currentWetness < 0.55) {
+      stampTireTrack(carState.x, carState.z, carState.yaw);
+    }
+    if (currentWetness > 0.35 && simTime - carState.lastRippleT > 0.38) {
+      addRipple(carState.x, carState.z, 0.85);
+      carState.lastRippleT = simTime;
+    }
+    carState.lastTrackX = carState.x;
+    carState.lastTrackZ = carState.z;
+  }
+}
+
+function updateCamera(dt) {
+  if (camMode === "tour") {
+    const camX = carState.x - 16 + Math.sin(simTime * 0.11) * 9;
+    const camZ = carState.z + 24 + Math.cos(simTime * 0.09) * 6;
+    const camY = 3.2 + Math.sin(simTime * 0.17) * 0.85;
+    camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 2.4));
+    const tgt = new THREE.Vector3(carState.x * 0.45, 2.2, carState.z - 26);
+    controls.target.lerp(tgt, Math.min(1, dt * 2.4));
+    camera.lookAt(controls.target);
+  } else if (camMode === "drive") {
+    const distBack = 10.5;
+    const desiredPos = new THREE.Vector3(
+      carState.x + Math.sin(carState.yaw) * distBack,
+      3.15,
+      carState.z + Math.cos(carState.yaw) * distBack
+    );
+    const desiredTgt = new THREE.Vector3(
+      carState.x - Math.sin(carState.yaw) * 14,
+      1.65,
+      carState.z - Math.cos(carState.yaw) * 14
+    );
+    camera.position.lerp(desiredPos, Math.min(1, dt * 4.5));
+    controls.target.lerp(desiredTgt, Math.min(1, dt * 5.0));
+    camera.lookAt(controls.target);
+  } else if (camMode === "dino") {
+    applyPhotoCamera();
+  } else {
+    controls.update();
+    if (camera.position.y < 0.25) camera.position.y = 0.25;
+  }
+}
+
+function updateReflectionCamera() {
+  virtualCamera.fov = camera.fov;
+  virtualCamera.aspect = camera.aspect;
+  virtualCamera.near = camera.near;
+  virtualCamera.far = camera.far;
+  virtualCamera.updateProjectionMatrix();
+
+  virtualCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);
+  _fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  _up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+  _fwd.y = -_fwd.y;
+  _up.y = -_up.y;
+  _look.copy(virtualCamera.position).add(_fwd);
+  virtualCamera.up.copy(_up);
+  virtualCamera.lookAt(_look);
+  virtualCamera.updateMatrixWorld();
+
+  textureMatrix.copy(biasMatrix);
+  textureMatrix.multiply(virtualCamera.projectionMatrix);
+  textureMatrix.multiply(virtualCamera.matrixWorldInverse);
+}
+
+function stepSimulation(dt) {
+  simTime += dt;
+
+  currentWetness = THREE.MathUtils.lerp(currentWetness, targetWetness, Math.min(1, dt * 3.8));
+
+  if (autoSky) {
+    skyTime = (skyTime + dt * 0.018) % 1;
+  } else {
+    let diff = targetSkyTime - skyTime;
+    if (diff > 0.5) diff -= 1;
+    if (diff < -0.5) diff += 1;
+    skyTime = ((skyTime + diff * Math.min(1, dt * 3.2)) % 1 + 1) % 1;
+  }
+  sampleSky(skyTime);
+
+  skyUniforms.uTime.value = simTime;
+  skyUniforms.uSunDir.value.copy(skyState.sunDir);
+  skyUniforms.uZenith.value.copy(skyState.zenith);
+  skyUniforms.uMid.value.copy(skyState.mid);
+  skyUniforms.uHorizon.value.copy(skyState.horizon);
+  skyUniforms.uSunColor.value.copy(skyState.sunColor);
+  skyUniforms.uNightFactor.value = skyState.nightFactor;
+  skyUniforms.uSunsetFactor.value = skyState.sunsetFactor;
+  skyUniforms.uCloudOpacity.value = skyState.cloudOpacity;
+  skyUniforms.uCloudLight.value.copy(skyState.cloudLight);
+  skyUniforms.uCloudShadow.value.copy(skyState.cloudShadow);
+
+  starPointsMat.opacity = Math.max(0, (skyState.nightFactor - 0.15) * 1.15);
+  starPoints.visible = starPointsMat.opacity > 0.01;
+
+  groundUniforms.uTime.value = simTime;
+  groundUniforms.uWetness.value = currentWetness;
+  groundUniforms.uSunDir.value.copy(skyState.sunDir);
+  groundUniforms.uSunColor.value.copy(skyState.sunColor);
+  groundUniforms.uHorizon.value.copy(skyState.horizon);
+  groundUniforms.uZenith.value.copy(skyState.zenith);
+  groundUniforms.uNightFactor.value = skyState.nightFactor;
+
+  updateVehicle(dt);
+  updateCamera(dt);
+}
+
+document.querySelectorAll("[data-photo-pose]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    setPhotoPose(btn.dataset.photoPose);
+    renderFrame();
+  });
+});
+
+function renderFrame() {
+  if (camMode === "dino") applyPhotoCamera();
+  if (currentWetness > 0.01) {
+    updateReflectionCamera();
+    groundMesh.visible = false;
+    renderer.setRenderTarget(reflectionRT);
+    renderer.clear();
+    renderer.render(scene, virtualCamera);
+    renderer.setRenderTarget(null);
+    groundMesh.visible = true;
+  }
+  renderer.render(scene, camera);
+}
+
+addRipple(carState.x, carState.z, 1.0);
+sampleSky(skyTime);
+updateStatusUI();
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  if (camMode === "dino") layoutDinoShot();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  reflectionRT.dispose();
+  reflectionRT = createReflectionTarget();
+  groundUniforms.tReflection.value = reflectionRT.texture;
+});
+
+let lastTS = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTS) / 1000);
+  lastTS = now;
+  stepSimulation(dt);
+  renderFrame();
+}
+requestAnimationFrame(animate);
+
+window.__uyuni = {
+  setSurface,
+  setSky,
+  setCameraMode,
+  setPanelOpen,
+  setUIHidden: (hidden) => {
+    document.body.classList.toggle("ui-hidden", !!hidden);
+    btnHideUI.textContent = hidden ? "Mostrar UI" : "Ocultar UI";
+  },
+  triggerRipple: (x = carState.x, z = carState.z, str = 1.25) => addRipple(x, z, str),
+  clearTracks,
+  stepSim: (dt = 0.033) => { stepSimulation(dt); },
+  render: () => { renderFrame(); },
+  step: (dt = 0.033) => { stepSimulation(dt); renderFrame(); },
+  setPhotoPose,
+  getPhotoState: () => ({
+    pose: photoPose,
+    controlsEnabled: controls.enabled,
+    camera: { position: camera.position.toArray(), quaternion: camera.quaternion.toArray(), fov: camera.fov },
+    dinoVisible: easterEgg.dino.visible,
+    dino: photoBounds(easterEgg.dino),
+    tourist: photoBounds(easterEgg.tourist),
+    car: photoBounds(vehicle.car),
+    dinoY: easterEgg.dino.position.y,
+  }),
+  setCamera: (px, py, pz, tx, ty, tz) => {
+    if (camMode === "dino") { applyPhotoCamera(); renderFrame(); return; }
+    camera.position.set(px, py, pz);
+    controls.target.set(tx, ty, tz);
+    camera.lookAt(controls.target);
+    controls.update();
+    renderFrame();
+  },
+  getState: () => ({
+    surfaceMode,
+    skyMode,
+    camMode,
+    currentWetness,
+    skyTime,
+    car: { x: carState.x, z: carState.z, yaw: carState.yaw },
+    panelHidden: panel.classList.contains("hidden"),
+  }),
+};
+window.__ready = true;
+</script>
+</body>
+</html>
